@@ -4,7 +4,7 @@
 ;; Deps are pinned to exact git shas. jolt-microvm brings jolt-libkrun,
 ;; jolt-exec, jolt-pty, jolt-tapmasq and jolt-oci transitively; glimmer and
 ;; glimmer-gtk are the bench's reactive core and GTK4 backend.
-{:jolt/min-version "0.8.28"
+{:jolt/min-version "0.8.32"
 
  :paths ["src"]
 
