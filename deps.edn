@@ -9,7 +9,8 @@
  :paths ["src"]
 
  :deps {racklr-dev/jolt-microvm
-        {:local/root "../jolt-microvm"}
+        {:git/url "https://github.com/racklr-dev/jolt-microvm"
+         :git/sha "48ad08c062908ec142839264618447c86ebdb9e2"}
         ;; Pin jolt-oci directly so the wizard's tags/list helper resolves to the
         ;; version that has it (jolt-microvm's transitive pin predates it).
         jolt-lang/jolt-oci
