@@ -9,8 +9,7 @@
  :paths ["src"]
 
  :deps {racklr-dev/jolt-microvm
-        {:git/url "https://github.com/racklr-dev/jolt-microvm"
-         :git/sha "789f370a2f6636f03f8af4ad87174d99594fc1ec"}
+        {:local/root "../jolt-microvm"}
         ;; Pin jolt-oci directly so the wizard's tags/list helper resolves to the
         ;; version that has it (jolt-microvm's transitive pin predates it).
         jolt-lang/jolt-oci
@@ -29,6 +28,6 @@
          :git/sha "8e74cdf6da29e9f2a9f093c07cbd45a307b5101c"}}
 
  :tasks {gui        "jolt run -m jolt.hyperjay"
-         x11        "jolt run cards/desktop-x11.clj"
-         wayland    "jolt run cards/desktop-wayland.clj"
-         single-app "jolt run cards/single-app.clj"}}
+         x11        "jolt run examples/desktop-x11.clj"
+         wayland    "jolt run examples/desktop-wayland.clj"
+         single-app "jolt run examples/single-app.clj"}}

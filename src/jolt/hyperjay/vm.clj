@@ -37,6 +37,29 @@
   here so display.clj and ui.clj can both read it without a dependency cycle."
   (r/atom nil))
 
+(defonce input-activity
+  "warp-id -> {:key N :mouse N :keyboard? bool :mouse? bool}. Live input
+  telemetry: :key/:mouse bump on every send-key!/send-mouse-event!, and
+  :keyboard?/:mouse? record whether the VM actually had an input file to write
+  (the device is attached). The UI surfaces this so you can see whether input
+  is connected and flowing without poking the guest."
+  (r/atom {}))
+
+(defn device-status
+  "Which input devices are attached to warp id's VM — the 'is it even connected'
+  answer. Returns {:keyboard? bool :mouse? bool}; nil when there is no VM."
+  [id]
+  (when-let [v (get-in @warp [id :vm])]
+    {:keyboard? (boolean (get-in v [:keyboard :path]))
+     :mouse?    (boolean (get-in v [:mouse :path]))}))
+
+(defn- note-input! [id kind ok]
+  (swap! input-activity update id
+         (fn [m]
+           (-> (merge {:key 0 :mouse 0} m)
+               (update kind (fnil inc 0))
+               (assoc (if (= kind :key) :keyboard? :mouse?) (boolean ok))))))
+
 (defn- next-id [] (keyword (gensym "warp-")))
 
 (defn- err-str [e] (or (ex-message e) (str e)))
@@ -193,17 +216,23 @@
 
 (defn send-key!
   "Forward a Linux key press/release to a warp thread's virtual keyboard. The
-  VM must have been started with :keyboard (the desktop cards set it)."
+  VM must have been started with :keyboard (the desktop cards set it). Returns
+  true when the keyboard was wired; also bumps input-activity."
   [id code pressed?]
   (when-let [v (get-in @warp [id :vm])]
-    (vm/send-key! v code pressed?)))
+    (let [ok (vm/send-key! v code pressed?)]
+      (note-input! id :key ok)
+      ok)))
 
 (defn send-mouse-event!
   "Forward one Linux input event to a warp thread's virtual touchscreen/mouse.
-  The VM must have been started with :mouse (the desktop cards set it)."
+  The VM must have been started with :mouse (the desktop cards set it). Returns
+  true when the mouse was wired; also bumps input-activity."
   [id {:keys [type code value]}]
   (when-let [v (get-in @warp [id :vm])]
-    (vm/send-mouse-event! v {:type type :code code :value value})))
+    (let [ok (vm/send-mouse-event! v {:type type :code code :value value})]
+      (note-input! id :mouse ok)
+      ok)))
 
 (defn- stamp-name []
   (str "stamp-" (.format (java.text.SimpleDateFormat. "yyyyMMdd-HHmmss")
