@@ -2,7 +2,7 @@
 ;; host display over ssh -X. The card's :finish blocks in x11-exec until the
 ;; app closes, so the warp thread reads :booting the whole time xterm is up.
 ;;
-;;   jolt run cards/single-app.clj
+;;   jolt run examples/single-app.clj
 (require '[jolt.hyperjay.cards :as cards]
          '[jolt.hyperjay.vm :as loom])
 

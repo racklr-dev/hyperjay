@@ -28,7 +28,7 @@ https://github.com/user-attachments/assets/8244db85-8892-4df0-92da-70b20468c3c6
 
 ## Requirements
 
-- a jolt binary at 0.8.28 or newer
+- a jolt binary at 0.8.32 or newer
 - libkrun + libkrunfw and a writable /dev/kvm (see the jolt-microvm README)
 - GTK4 and GLib: `apt install libgtk-4-dev` (or your distro's equivalent)
 - a display for GTK4: X11 or Wayland, or `Xvfb` for headless smoke. The
@@ -43,12 +43,12 @@ From the repo root:
 jolt run -m jolt.hyperjay        # the bench: sidebar, display, inspector
 ```
 
-The three cards also run headlessly without the bench:
+The three examples also run headlessly without the bench:
 
 ```sh
-jolt run cards/desktop-x11.clj    # X11 desktop on the virtio-gpu scanout
-jolt run cards/desktop-wayland.clj# Wayland desktop on the virtio-gpu scanout
-jolt run cards/single-app.clj     # one xterm on the host display over ssh -X
+jolt run examples/desktop-x11.clj    # X11 desktop on the virtio-gpu scanout
+jolt run examples/desktop-wayland.clj# Wayland desktop on the virtio-gpu scanout
+jolt run examples/single-app.clj     # one xterm on the host display over ssh -X
 ```
 
 Or via the tasks in `deps.edn`: `jolt gui`, `jolt x11`, `jolt wayland`,
@@ -79,7 +79,7 @@ Cards are data, in `src/jolt/hyperjay/cards.clj`. A card is a map:
 ```
 
 To add a card, punch a new entry in the catalogue and (optionally) a headless
-shim under `cards/`. The loom merges `:project-dir` at weave time, so cards
+shim under `examples/`. The loom merges `:project-dir` at weave time, so cards
 stay pure data.
 
 ## Layout
@@ -92,7 +92,7 @@ src/jolt/hyperjay/library.clj  the saved-warp library (persisted EDN)
 src/jolt/hyperjay/ui.clj       the bench: sidebar + content + inspector hiccup
 src/jolt/hyperjay/display.clj  the embedded GL canvas + keyboard forwarding
 src/jolt/hyperjay/gtkx.clj     small GTK4 extras (selectable text + clipboard)
-cards/                         headless shims, one per card
+examples/                     headless shims, one per card
 ```
 
 ## License

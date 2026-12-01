@@ -1,5 +1,5 @@
 ;; Real-VM e2e: the :desktop-x11 card boots with BOTH a virtual keyboard and
-;; a virtual touchscreen (the mouse) attached, and the desktop still comes up.
+;; a virtual relative mouse attached, and the desktop still comes up.
 ;; Proves the mouse device coexists with the keyboard and the virtio-gpu
 ;; scanout without breaking the X11 desktop — the integration the unit + bare
 ;; mouse e2e tests don't cover.
@@ -39,8 +39,8 @@
     (let [r (exec id "grep -c 'libkrun Virtual Keyboard' /proc/bus/input/devices")]
       (check! "guest sees the keyboard" (= "1" (str/trim (:stdout r)))
               (str "exit=" (:exit r) " out=" (pr-str (:stdout r)))))
-    (let [r (exec id "grep -c 'libkrun Touchscreen' /proc/bus/input/devices")]
-      (check! "guest sees the touchscreen" (= "1" (str/trim (:stdout r)))
+    (let [r (exec id "grep -c 'libkrun Mouse' /proc/bus/input/devices")]
+      (check! "guest sees the mouse" (= "1" (str/trim (:stdout r)))
               (str "exit=" (:exit r) " out=" (pr-str (:stdout r)))))
 
     ;; the X11 desktop is actually up (X server socket + a WM client)

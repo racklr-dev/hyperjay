@@ -1,9 +1,9 @@
-;; Real-VM e2e for the mouse path: host vm/send-mouse-event! -> .mouse file ->
-;; runner poller -> jolt.libkrun.input/send-touch-event! -> virtio-input ->
-;; guest evdev /dev/input/event0. Proves the full BTN_TOUCH + ABS_X/ABS_Y +
-;; SYN_REPORT round-trip (press AND release), not just the unit-tested
-;; jolt-libkrun device. No display needed — a bare alpine boot with :mouse, so
-;; it stays fast.
+;; Real-VM e2e for the relative mouse path: host vm/send-mouse-event! ->
+;; .mouse file -> runner poller -> jolt.libkrun.input/send-mouse-event! ->
+;; virtio-input -> guest evdev /dev/input/event0. Proves the full BTN_LEFT +
+;; ABS_X/ABS_Y + SYN_REPORT round-trip (press AND release), not just the
+;; unit-tested jolt-libkrun device. No display needed — a bare alpine boot
+;; with :mouse, so it stays fast.
 ;;
 ;; The guest's virtio-input driver only posts receive buffers once a reader
 ;; opens /dev/input/event0, so the test opens the device FIRST (as root, in
@@ -18,10 +18,10 @@
             [clojure.string :as str]))
 
 (def ev-key 1)
-(def ev-abs 3)
+(def ev-abs 2)
 (def ev-syn 0)
 (def syn-report 0)
-(def btn-touch 0x14a)   ; 330
+(def btn-left 0x110)   ; 272
 (def abs-x 0)
 (def abs-y 1)
 
@@ -67,9 +67,9 @@
       (check! "boot to :running" (= :running (:state e))
               (str "state=" (:state e) " err=" (:error e))))
 
-    ;; the guest enumerates exactly one virtio touchscreen named by our device
-    (let [r (exec id "grep -c 'libkrun Touchscreen' /proc/bus/input/devices")]
-      (check! "guest sees libkrun Touchscreen" (= "1" (str/trim (:stdout r)))
+    ;; the guest enumerates exactly one virtio mouse named by our device
+    (let [r (exec id "grep -c 'libkrun Mouse' /proc/bus/input/devices")]
+      (check! "guest sees libkrun Mouse" (= "1" (str/trim (:stdout r)))
               (str "exit=" (:exit r) " out=" (pr-str (:stdout r)))))
 
     ;; open the device first (as root), so the guest driver posts receive
@@ -77,12 +77,12 @@
     (exec id "nohup dd if=/dev/input/event0 of=/tmp/ev.bin bs=24 count=6 </dev/null >/dev/null 2>/tmp/dd.err &" :root? true)
     (Thread/sleep 800)
 
-    ;; host-side injection: press at (640,360), then release
-    (check! "send BTN_TOUCH press wired" (vm/send-mouse-event! (get-in @loom/warp [id :vm]) {:type ev-key :code btn-touch :value 1}) nil)
+    ;; host-side injection: BTN_LEFT press, ABS_X, ABS_Y, SYN, release, SYN
+    (check! "send BTN_LEFT press wired" (vm/send-mouse-event! (get-in @loom/warp [id :vm]) {:type ev-key :code btn-left :value 1}) nil)
     (check! "send ABS_X wired"          (vm/send-mouse-event! (get-in @loom/warp [id :vm]) {:type ev-abs :code abs-x :value 640}) nil)
     (check! "send ABS_Y wired"          (vm/send-mouse-event! (get-in @loom/warp [id :vm]) {:type ev-abs :code abs-y :value 360}) nil)
     (check! "send SYN wired"            (vm/send-mouse-event! (get-in @loom/warp [id :vm]) {:type ev-syn :code syn-report :value 0}) nil)
-    (check! "send BTN_TOUCH release wired" (vm/send-mouse-event! (get-in @loom/warp [id :vm]) {:type ev-key :code btn-touch :value 0}) nil)
+    (check! "send BTN_LEFT release wired" (vm/send-mouse-event! (get-in @loom/warp [id :vm]) {:type ev-key :code btn-left :value 0}) nil)
     (check! "send SYN wired (release)"  (vm/send-mouse-event! (get-in @loom/warp [id :vm]) {:type ev-syn :code syn-report :value 0}) nil)
 
     (Thread/sleep 2000)
@@ -93,11 +93,11 @@
       (check! "6 events read back" (= 6 (count evs))
               (str "got " (count evs) " events; dd.err=" (pr-str (:stdout dd-err)) " od=" (pr-str (:stdout r))))
       (when (= 6 (count evs))
-        (check! "ev1 BTN_TOUCH press" {:type ev-key :code btn-touch :value 1} (nth evs 0))
+        (check! "ev1 BTN_LEFT press" {:type ev-key :code btn-left :value 1} (nth evs 0))
         (check! "ev2 ABS_X"           {:type ev-abs :code abs-x :value 640} (nth evs 1))
         (check! "ev3 ABS_Y"           {:type ev-abs :code abs-y :value 360} (nth evs 2))
         (check! "ev4 EV_SYN"          {:type ev-syn :code syn-report :value 0} (nth evs 3))
-        (check! "ev5 BTN_TOUCH release" {:type ev-key :code btn-touch :value 0} (nth evs 4))
+        (check! "ev5 BTN_LEFT release" {:type ev-key :code btn-left :value 0} (nth evs 4))
         (check! "ev6 EV_SYN"          {:type ev-syn :code syn-report :value 0} (nth evs 5))))
     (println "mouse e2e: ALL PASS")
     (finally
