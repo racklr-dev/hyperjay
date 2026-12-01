@@ -48,9 +48,13 @@
   (r/atom (read-library)))
 
 (defn- persist! []
-  (let [p (library-path)]
+  ;; write-through is atomic: spit a temp file, then rename over the target so a
+  ;; crash mid-write can never leave a truncated/corrupt library.edn
+  (let [p (library-path)
+        tmp (fs/path (str p ".tmp"))]
     (fs/create-dirs (fs/parent p))
-    (fs/spit p (pr-str @saved))))
+    (fs/spit tmp (pr-str @saved))
+    (fs/move tmp p {:replace-existing true :atomic-move true})))
 
 (defn save!
   "Save (or re-save) a warp recipe under `name`. Upserts by name, moves it to

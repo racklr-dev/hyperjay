@@ -9,7 +9,8 @@
 ;; A card is a profile plus an image. The profile decides WHAT runs once the
 ;; VM is up (the apk package set, the display/keyboard wiring, and the :finish
 ;; fn); the image decides WHAT boots. The static rack weaves each profile on
-;; the default image; the registry wizard weaves any profile on any alpine tag.
+;; the default image; the registry wizard weaves any profile on any docker
+;; image:tag (jolt-microvm pulls any OCI reference).
 ;;
 ;; This is the whole boot config hyperjay owns: each card's :opts is handed
 ;; verbatim to jolt.microvm/start!, and :finish runs once the VM is up.
@@ -44,14 +45,16 @@
     :opts {:memory-mib 1024 :cpus 2 :display true :keyboard true :mouse true}
     :finish desktop/start-wayland!}
 
-   ;; Note: this profile's :finish blocks in vm/x11-exec until the app closes,
-   ;; so the warp thread reads :booting the whole time the app is on screen.
+   ;; Note: vm/x11-exec blocks until the app closes, so run it on a background
+   ;; future and return nil immediately — the warp must read :running while the
+   ;; app is on screen, not :booting. No :display frame (ssh -X to the host,
+   ;; not the virtio-gpu scanout).
    :single-app
    {:name "Single X11 app"
     :warp "One xterm from the sandbox onto the host display over ssh -X"
     :packages ["xterm" "xauth" "font-noto" "font-misc-misc"]
     :opts {:memory-mib 512 :x11? true}
-    :finish (fn [v] (vm/x11-exec v "xterm"))}})
+    :finish (fn [v] (future (vm/x11-exec v "xterm")) nil)}})
 
 (defn make-card
   "Build a card from a profile id and an image reference. The profile decides

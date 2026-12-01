@@ -6,10 +6,14 @@
 ;;
 ;; Reading guide — each file is small on purpose, because the heavy lifting is
 ;; borrowed from jolt libraries:
-;;   cards.clj  what you can boot              (the card catalogue)
-;;   vm.clj     how it boots and gets cut down (the loom)
-;;   ui.clj     what you see                   (the bench)
-;;   gtkx.clj   small GTK4 extras              (selectable text + clipboard)
+;;   cards.clj         what you can boot              (the card catalogue)
+;;   vm.clj            how it boots and gets cut down (the loom)
+;;   ui.clj            what you see                   (the bench)
+;;   display.clj       the GL canvas, one per warp    (PPM -> texture -> quad)
+;;   display-window.clj one top-level window per warp (lifecycle follows the warp)
+;;   wizard.clj        guided creation from a registry tag list
+;;   library.clj       saved-warp persistence
+;;   gtkx.clj          small GTK4 extras              (selectable text + clipboard)
 ;;
 ;; Links:
 ;;   jolt-microvm (the boot engine)  https://github.com/racklr-dev/jolt-microvm
@@ -20,10 +24,17 @@
             [glimmer-gtk.core]        ; installs the GTK4 backend
             [jolt.hyperjay.ui :as bench]
             [jolt.hyperjay.vm :as loom]
-            [jolt.hyperjay.gtkx :as gtkx]))
+            [jolt.hyperjay.display-window :as display-window]
+            [jolt.hyperjay.gtkx :as gtkx]
+            [jolt.host :as host]))
 
 (defn -main [& _]
+  ;; future/agent threads (wizard tag load, snapshots) are non-daemon by default,
+  ;; so a spawned future would keep the process alive after the window closes;
+  ;; make them daemon so shutdown!+return actually exits.
+  (host/agent-threads-daemon!)
   (gtkx/silence-a11y!)   ; before GTK initialises
+  (display-window/ensure-syncing!)  ; display windows follow the warp map
   (try
     ;; ui/run blocks until the bench window closes under `jolt run`, then
     ;; returns; shutdown! then cuts every warp thread (live microVMs).
@@ -34,4 +45,5 @@
             :width 1080
             :height 680)
     (finally
+      (display-window/close-all!)  ; no display window outlives the process
       (loom/shutdown!))))
