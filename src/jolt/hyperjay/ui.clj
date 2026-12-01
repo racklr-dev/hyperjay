@@ -14,7 +14,7 @@
             [jolt.hyperjay.library :as lib]
             [jolt.hyperjay.wizard :as wizard]
             [jolt.hyperjay.gtkx :as gtkx]        ; registers :selectable-label + clipboard
-            [jolt.hyperjay.display :as display]  ; registers :gl-area via glimmer-gl
+            [jolt.hyperjay.display-window :as display-window] ; one GL window per warp
             [glimmer.ratom :as r]))
 
 (defn- state-color [state]
@@ -80,7 +80,11 @@
      (for [id (cards/card-ids)]
        [new-card-button id])]]
    [:frame {:label "New from registry"}
-    [wizard/wizard-pane]]])
+    [:vbox {:spacing 2 :margin 4}
+     [:button {:label "+ New from registry…"
+               :hexpand true :halign :fill
+               :tooltip "guided creation from any docker image:tag (opens a dialog)"
+               :on-click #(wizard/open-modal!)}]]]])
 
 ;; --- content -----------------------------------------------------------------
 (defn- empty-content []
@@ -104,34 +108,30 @@
                        "This thread has no display; attach its console from the inspector.")]
             :wrap true :xalign 0.5}]])
 
-(defn display-pane
-  "The embedded canvas: one persistent GL area that uploads the focused thread's
-  PPM frame to a texture and draws it, letterboxed to the frame's aspect.
-  tick! and the key controller both follow loom/focus, so switching selection
-  re-aims the canvas in place."
-  []
-  [:gl-area {:version [3 2]
-             :depth-buffer false
-             :hexpand true :vexpand true
-             :width-request 640 :height-request 480
-             :on-realize (fn [area]
-                           (display/realize! area)
-                           (display/ensure-keyboard! area))
-             :on-render (fn [area] (display/render! area))
-             :on-tick (fn [area] (display/tick! area))
-             :on-motion (fn [area x y] (display/motion! area x y))
-             :on-button (fn [area btn pressed? x y]
-                          (display/button! area btn pressed? x y))}])
+(defn- detached-display
+  "The middle pane for a running display thread: the framebuffer now lives in its
+  own top-level window (display-window), so this is a pointer back to it."
+  [id entry]
+  [:vbox {:spacing 8 :margin 12 :hexpand true :vexpand true
+          :valign :center :halign :center}
+   [:label {:markup [:span {:foreground "#8e939d"}
+                     (str "The guest display for " (:name entry)
+                          " is shown in its own window.")]
+            :wrap true :xalign 0.5}]
+   [:button {:label "Raise display window"
+             :on-click #(display-window/raise! id)}]])
 
 (defn content-pane
-  "The middle pane: the focused thread's display, or guidance when none."
+  "The middle pane: a pointer to the focused thread's detached display window,
+  or guidance when there is nothing to show."
   []
   (let [sel @loom/focus
-        entry (get @loom/warp sel)
-        show-display? (and sel entry (= :running (:state entry)) (:display entry))]
+        entry (get @loom/warp sel)]
     [:frame {:label "Display" :hexpand true :vexpand true}
-     (if show-display?
-       [display-pane]
+     (if (and sel entry (= :running (:state entry)) (:display entry))
+       (if (display-window/window-open? sel)
+         [detached-display sel entry]
+         [empty-content])
        [empty-content])]))
 
 ;; --- inspector ---------------------------------------------------------------
@@ -229,6 +229,19 @@
                                         (reset! snap-msg [id (str "delete failed: " (or (ex-message e) (str e)))]))))}]])]
          [:label {:markup [:i "No snapshots yet — stamp one."] :wrap true :xalign 0.0}])])))
 
+(defn- input-section [{:keys [id state]}]
+  "Live input telemetry: whether the keyboard/mouse are attached and how many
+  events have flowed, so you can tell if input is connected and reaching the VM."
+  (when (= :running state)
+    (let [dev (loom/device-status id)
+          act (get @loom/input-activity id)]
+      [:vbox {:spacing 0}
+       [:label {:markup [:b "Input"]}]
+       [:selectable-label {:label (str "keyboard: " (if (:keyboard? dev) "attached" "not attached")
+                                       (when-let [n (get act :key)] (str " · " n " key events")))}]
+       [:selectable-label {:label (str "mouse:    " (if (:mouse? dev) "attached" "not attached")
+                                       (when-let [n (get act :mouse)] (str " · " n " events")))}]])))
+
 (defn inspector
   "The right pane: the focused warp's details and actions."
   []
@@ -245,6 +258,7 @@
           [:selectable-label {:label (str "frame:  " (:width d) "×" (:height d))}]])
        (when (:error entry)
          [:selectable-label {:label (str "error:  " (:error entry)) :wrap true}])
+       [input-section entry]
        [:separator]
        [action-buttons entry]
        [:separator]

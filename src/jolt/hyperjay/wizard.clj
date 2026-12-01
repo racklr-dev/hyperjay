@@ -1,30 +1,58 @@
-;; The registry wizard — guided creation from a tag list.
+;; The registry wizard — guided creation from any docker image:tag.
 ;;
 ;; pick image:tag -> weave (jolt-microvm pulls the image) -> the profile decides
-;; what runs. Tags are fetched from the registry's tags/list on a shuttle thread
-;; (network I/O must not block the GTK main thread), then the pane offers a
-;; scrollable tag list, a free-text tag entry, and the three boot profiles.
-;; Weave hands cards/make-card a full card to loom/weave-card!.
+;; what runs. The image entry is free text and accepts ANY OCI reference
+;; (alpine:3.20, debian:12, ghcr.io/org/img:v1, …): jolt-microvm's rootfs pulls
+;; any docker tag. "Browse tags" lists the tags of whatever registry/repo the
+;; entry resolves to (jolt.oci/tags), fetched on a shuttle thread so network I/O
+;; never blocks the GTK main thread. Weave hands cards/make-card the image
+;; verbatim; the profile decides the apk package set (so non-alpine images must
+;; already carry those packages, or use the plain exec path).
 (ns jolt.hyperjay.wizard
   (:require [clojure.string :as str]
             [jolt.oci :as oci]
             [jolt.hyperjay.cards :as cards]
             [jolt.hyperjay.vm :as loom]
+            [jolt.hyperjay.gtkx :as gtkx]
             [glimmer.ratom :as r]))
 
+(declare close-modal! wizard-modal)
+
 (defonce wizard
-  "Wizard state: status in idle|loading|loaded|error, plus the fetched tags, a
-  selected tag string, and a selected profile keyword."
+  "Wizard state: status in idle|loading|loaded|error, the free-text image, the
+  fetched tags, and the selected profile keyword."
   (r/atom {:status :idle
-           :tags []
            :error nil
-           :tag "3.20"
+           :image "alpine:3.20"   ; the default is a convenience, not a ceiling
+           :tags []
+           :tag-filter ""         ; client-side filter over the fetched tags
+           :tag-show-all false    ; cap the rendered tag list until asked
            :profile :desktop-x11}))
 
-(def base-image
-  "The bootable base the wizard offers. jolt-microvm seeds packages with apk, so
-  only alpine-based images boot today."
-  {:registry "docker.io" :repo "library/alpine" :ref "alpine"})
+(defn- clean-registry
+  "Map oci/parse-ref's registry API host back to the clean registry name."
+  [api]
+  (if (= api "registry-1.docker.io") "docker.io" api))
+
+(defn image-ref
+  "Parse an image reference into {:registry :repo :tag} with a clean registry
+  name (docker.io, ghcr.io, …). tag may be a digest (oci/parse-ref handles
+  @sha256:...). Accepts alpine, alpine:3.20, library/alpine:3.21,
+  docker.io/library/alpine:latest, ghcr.io/o/r:v1, debian:12, ubuntu, …"
+  [image]
+  (let [{:keys [registry-api repo tag]} (oci/parse-ref image)]
+    {:registry (clean-registry registry-api) :repo repo :tag tag}))
+
+(defn with-tag
+  "Return image with its tag swapped for tag, keeping registry/repo (and the
+  docker.io/library shorthand)."
+  [image tag]
+  (let [{:keys [registry repo]} (image-ref image)
+        prefix (cond
+                 (= registry "docker.io")
+                 (if (str/starts-with? repo "library/") (subs repo (count "library/")) repo)
+                 :else (str registry "/" repo))]
+    (str prefix ":" tag)))
 
 (defn tag-rank
   "Sort key: latest and edge first, then 3.x by descending minor, then the rest."
@@ -37,33 +65,40 @@
     :else [3 0 t]))
 
 (defn load-tags!
-  "Fetch the base image's tags from the registry on a shuttle thread."
+  "Fetch tags for the registry/repo the current image resolves to, on a shuttle
+  thread."
   []
   (when-not (= :loading (:status @wizard))
-    (swap! wizard assoc :status :loading :error nil)
-    (future
-      (try
-        (let [tags (->> (oci/tags (:registry base-image) (:repo base-image))
-                        (sort-by tag-rank)
-                        vec)]
-          (swap! wizard assoc :status :loaded :tags tags))
-        (catch Exception e
-          (swap! wizard assoc :status :error :error (or (ex-message e) (str e))))))))
+    (let [{:keys [registry repo]} (image-ref (:image @wizard))]
+      (swap! wizard assoc :status :loading :error nil :tag-filter "" :tag-show-all false)
+      (future
+        (try
+          (let [tags (->> (oci/tags registry repo)
+                          (sort-by tag-rank)
+                          vec)]
+            ;; guard: if the modal was closed while the fetch was in flight,
+            ;; don't re-render into a destroyed tree (invalid-memory race)
+            (when @wizard-modal
+              (swap! wizard assoc :status :loaded :tags tags)))
+          (catch Exception e
+            (when @wizard-modal
+              (swap! wizard assoc :status :error :error (or (ex-message e) (str e))))))))))
 
 (defn weave!
-  "Weave the selected profile on the selected tag, and focus the new warp."
+  "Weave the selected profile on the selected image, focus the new warp, and
+  dismiss the wizard modal."
   []
-  (let [{:keys [tag profile]} @wizard
-        image (str (:ref base-image) ":" tag)
+  (let [{:keys [image profile]} @wizard
         card (cards/make-card profile image)]
-    (reset! loom/focus (loom/weave-card! card))))
+    (reset! loom/focus (loom/weave-card! card)))
+  (close-modal!))
 
 ;; --- pane --------------------------------------------------------------------
 (defn- tag-row [tag]
-  (let [selected? (= tag (:tag @wizard))]
+  (let [selected? (= tag (:tag (image-ref (:image @wizard))))]
     [:button {:label (str (if selected? "▸ " "  ") tag)
               :hexpand true :halign :fill
-              :on-click #(swap! wizard assoc :tag tag)}]))
+              :on-click #(swap! wizard assoc :image (with-tag (:image @wizard) tag))}]))
 
 (defn- profile-button [pid]
   (let [p (get cards/profiles pid)
@@ -73,15 +108,45 @@
               :tooltip (:warp p)
               :on-click #(swap! wizard assoc :profile pid)}]))
 
+;; --- tag list (filter + cap) -------------------------------------------------
+;; The registry can return hundreds of tags (alpine has ~232); rendering one
+;; button per tag was the "laggy" complaint. matching-tags/visible-tags are pure
+;; so the filter + cap are unit-testable (TDD), and the pane renders at most
+;; tag-cap rows until the user asks for all of them.
+(def ^:private tag-cap 40)
+
+(defn matching-tags
+  "Tags matching the substring filter (every tag when the filter is blank)."
+  [tags tag-filter]
+  (if (seq tag-filter)
+    (filterv #(str/includes? % tag-filter) tags)
+    (vec tags)))
+
+(defn visible-tags
+  "The tags to render: matching, capped at tag-cap unless show-all."
+  [tags tag-filter show-all]
+  (let [m (matching-tags tags tag-filter)]
+    (if show-all m (subvec m 0 (min tag-cap (count m))))))
+
 (defn wizard-pane
-  "The guided-creation pane: pick a tag and a profile, then weave."
+  "The guided-creation pane: type any image:tag, browse its tags, pick a profile,
+  then weave."
   []
-  (let [{:keys [status tags error tag profile]} @wizard]
+  (let [{:keys [status error image tags profile tag-filter tag-show-all]} @wizard
+        {:keys [registry repo]} (image-ref image)
+        matching (matching-tags tags tag-filter)
+        shown (visible-tags tags tag-filter tag-show-all)]
     [:vbox {:spacing 4 :margin 4}
-     [:label {:markup [:i (str (:ref base-image) "  (") [:span "docker.io/"] (:repo base-image) ")"]
+     [:label {:markup [:i (str registry "/" repo)]
               :wrap true :xalign 0.0}]
+     [:label {:markup [:b "Image"]}]
+     [:entry {:placeholder "any docker image:tag (alpine:3.20, debian:12, ghcr.io/org/img:v1)"
+              :text image
+              :tooltip (str "jolt-microvm pulls any OCI image:tag. The profile apk-installs "
+                            "its packages, so a non-alpine image must already carry them.")
+              :on-change #(swap! wizard assoc :image %)}]
      [:button {:label (case status
-                        :idle "Load tags"
+                        :idle "Browse tags"
                         :loading "Loading…"
                         :loaded "Reload tags"
                         :error "Retry")
@@ -90,22 +155,56 @@
      (when (= :error status)
        [:label {:markup [:span {:foreground "#f85149"} (str "error: " error)]
                 :wrap true :xalign 0.0}])
-     [:label {:markup [:b "Tag"]}]
-     [:scrolled {:vexpand true :height-request 130}
-      [:vbox {:spacing 1}
-       (if (seq tags)
-         (for [t tags] [tag-row t])
-         [:label {:markup [:i (case status
-                                :loading "Fetching tags…"
-                                :loaded "no tags"
-                                "load tags to browse")]
-                  :wrap true :xalign 0.0}])]]
-     [:entry {:placeholder "tag (e.g. 3.20)"
-              :text tag
-              :on-change #(swap! wizard assoc :tag %)}]
+     (when (seq tags)
+       [:vbox {:spacing 2}
+        [:entry {:placeholder "Filter tags…"
+                 :text (or tag-filter "")
+                 :on-change #(swap! wizard assoc :tag-filter %)}]
+        [:scrolled {:vexpand true :height-request 120}
+         [:vbox {:spacing 1}
+          (for [t shown] [tag-row t])]]
+        (when (> (count matching) (count shown))
+          [:button {:label (str "Show all " (count matching) " tags")
+                    :hexpand true
+                    :on-click #(swap! wizard assoc :tag-show-all true)}])])
      [:label {:markup [:b "Profile"]}]
      [:vbox {:spacing 1}
       (for [pid (cards/card-ids)] [profile-button pid])]
-     [:button {:label (str "Weave " (:ref base-image) ":" tag)
-               :hexpand true
-               :on-click #(weave!)}]]))
+     [:primary-button {:label (str "Weave " image)
+                       :hexpand true
+                       :sensitive (not= :loading status)
+                       :on-click #(weave!)}]]))
+
+;; --- windowed modal ----------------------------------------------------------
+(defonce wizard-modal
+  "The open wizard modal's handle ({:window :root} from gtkx/modal-open!), or nil
+  when no modal is up. Imperative state, not reactive: the pane inside re-renders
+  on @wizard; this only records the window so it can be closed and released."
+  (atom nil))
+
+(defn close-modal!
+  "Close the wizard modal and release its mounted tree."
+  []
+  (when-let [m @wizard-modal]
+    (reset! wizard-modal nil)
+    (gtkx/modal-close! m)))
+
+(defn wizard-dialog
+  "The windowed modal body: the wizard pane plus a Cancel button to dismiss."
+  []
+  [:vbox {:spacing 4 :margin 8 :width-request 400}
+   [wizard-pane]
+   [:button {:label "Cancel"
+             :hexpand true
+             :on-click #(close-modal!)}]])
+
+(defn open-modal!
+  "Open the wizard as a windowed modal, transient for the application's active
+  window (the bench, when its button opened it). No-op if already open."
+  []
+  (when-not @wizard-modal
+    (reset! wizard-modal
+            (gtkx/modal-open! {:parent (gtkx/active-window)
+                               :title "New from registry"
+                               :width 440 :height 540
+                               :hiccup [wizard-dialog]}))))
