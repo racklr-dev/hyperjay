@@ -24,8 +24,8 @@
             [glimmer-gtk.core]        ; installs the GTK4 backend
             [jolt.hyperjay.ui :as bench]
             [jolt.hyperjay.vm :as loom]
-            [jolt.hyperjay.display-window :as display-window]
-            [jolt.hyperjay.gtkx :as gtkx]
+            [jolt.hyperjay.surface :as surface]
+            [jolt.hyperjay.surface-gtk :as surface-gtk]
             [jolt.host :as host]))
 
 (defn -main [& _]
@@ -33,8 +33,9 @@
   ;; so a spawned future would keep the process alive after the window closes;
   ;; make them daemon so shutdown!+return actually exits.
   (host/agent-threads-daemon!)
-  (gtkx/silence-a11y!)   ; before GTK initialises
-  (display-window/ensure-syncing!)  ; display windows follow the warp map
+  (surface-gtk/install!)  ; GTK backend (also registers :selectable-label/:primary-button)
+  (surface/silence!)      ; before GTK initialises
+  (surface/ensure-syncing!)  ; display windows follow the warp map
   (try
     ;; ui/run blocks until the bench window closes under `jolt run`, then
     ;; returns; shutdown! then cuts every warp thread (live microVMs).
@@ -45,5 +46,5 @@
             :width 1080
             :height 680)
     (finally
-      (display-window/close-all!)  ; no display window outlives the process
+      (surface/close-all!)  ; no display window outlives the process
       (loom/shutdown!))))
