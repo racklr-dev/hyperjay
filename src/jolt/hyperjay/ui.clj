@@ -13,8 +13,7 @@
             [jolt.hyperjay.vm :as loom]
             [jolt.hyperjay.library :as lib]
             [jolt.hyperjay.wizard :as wizard]
-            [jolt.hyperjay.gtkx :as gtkx]        ; registers :selectable-label + clipboard
-            [jolt.hyperjay.display-window :as display-window] ; one GL window per warp
+            [jolt.hyperjay.surface :as surface]  ; backend-neutral display/window facade
             [glimmer.ratom :as r]))
 
 (defn- state-color [state]
@@ -119,7 +118,7 @@
                           " is shown in its own window.")]
             :wrap true :xalign 0.5}]
    [:button {:label "Raise display window"
-             :on-click #(display-window/raise! id)}]])
+             :on-click #(surface/raise! id)}]])
 
 (defn content-pane
   "The middle pane: a pointer to the focused thread's detached display window,
@@ -129,7 +128,7 @@
         entry (get @loom/warp sel)]
     [:frame {:label "Display" :hexpand true :vexpand true}
      (if (and sel entry (= :running (:state entry)) (:display entry))
-       (if (display-window/window-open? sel)
+       (if (surface/window-open? sel)
          [detached-display sel entry]
          [empty-content])
        [empty-content])]))

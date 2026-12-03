@@ -13,7 +13,7 @@
             [jolt.oci :as oci]
             [jolt.hyperjay.cards :as cards]
             [jolt.hyperjay.vm :as loom]
-            [jolt.hyperjay.gtkx :as gtkx]
+            [jolt.hyperjay.surface :as surface]
             [glimmer.ratom :as r]))
 
 (declare close-modal! wizard-modal)
@@ -187,7 +187,7 @@
   []
   (when-let [m @wizard-modal]
     (reset! wizard-modal nil)
-    (gtkx/modal-close! m)))
+    (surface/modal-close! m)))
 
 (defn wizard-dialog
   "The windowed modal body: the wizard pane plus a Cancel button to dismiss."
@@ -204,7 +204,6 @@
   []
   (when-not @wizard-modal
     (reset! wizard-modal
-            (gtkx/modal-open! {:parent (gtkx/active-window)
-                               :title "New from registry"
-                               :width 440 :height 540
-                               :hiccup [wizard-dialog]}))))
+            (surface/modal-open! {:title "New from registry"
+                                  :width 440 :height 540
+                                  :hiccup [wizard-dialog]}))))

@@ -8,9 +8,9 @@
 
  :paths ["src"]
 
- :deps {racklr-dev/jolt-microvm
-        {:git/url "https://github.com/racklr-dev/jolt-microvm"
-         :git/sha "48ad08c062908ec142839264618447c86ebdb9e2"}
+ :deps {jolt-lang/glimmer-cui {:git/url "https://github.com/jolt-lang/glimmer-cui" :git/sha "9e9a4a070e7db5cd95451068941e6a31037b88f0"}
+        racklr-dev/jolt-microvm
+        {:git/url "https://github.com/racklr-dev/jolt-microvm" :git/sha "ae6821b92c1ef8e9ed6c13e482e0ed64792ad69b"}
         ;; Pin jolt-oci directly so the wizard's tags/list helper resolves to the
         ;; version that has it (jolt-microvm's transitive pin predates it).
         jolt-lang/jolt-oci
