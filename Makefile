@@ -1,11 +1,15 @@
 JOLT ?= /home/jm/.local/bin/jolt
 SPEC_DIR := spec
 
-.PHONY: spec test ci deps clean
+.PHONY: spec check test ci deps clean
 
 # Run the BDD spec (Gherkin feature files -> step definitions).
 spec:
-	$(JOLT) run -m jolt.hyperjay.bdd.runner $(SPEC_DIR)
+	$(JOLT) run -m jolt.hyperjay.bdd.run $(SPEC_DIR)
+
+# Run writ laws + clojure.test vars named by @covered-by-writ / @covered-by-test.
+check:
+	$(JOLT) -M:check
 
 # The existing unit/integration tests.
 test:
