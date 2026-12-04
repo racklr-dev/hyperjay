@@ -6,14 +6,18 @@
 ;; assertions that the fleet/workspace/ops views don't implement yet are pending.
 (ns jolt.hyperjay.bdd.steps
   (:require [clojure.string :as str]
-            [jolt.hyperjay.vm :as loom]))
+            [jolt.hyperjay.vm :as loom]
+            [jolt.hyperjay.fleet :as fleet]))
 
 (defn pending! [msg] (throw (ex-info "pending" {:pending true :msg msg})))
-(defn assert! [ok msg] (when-not ok (throw (ex-info msg {:fail true}))))
+(defn assert! [ok msg] (when-not ok (throw (ex-info msg {:fail true}))) true)
 
+(defonce ^:private warp-counter (atom 0))
 (defn- fake-warps [n state]
-  (into {} (for [i (range n)]
-             [(keyword (str "warp-" i)) {:state state :name (str "warp-" i)}])))
+  (let [start @warp-counter]
+    (swap! warp-counter + n)
+    (into {} (for [i (range n)]
+               [(keyword (str "warp-" (+ start i))) {:state state :name (str "warp-" (+ start i))}]))))
 
 (def defs
   [;; ---- setup: drive the loom's warp atom (fake warps) ----
@@ -24,7 +28,7 @@
    [#"^Given warps in states (.+)$"
     (fn [states]
       (reset! loom/warp (into {} (map-indexed (fn [i s] [(keyword (str "warp-" i)) {:state (keyword s) :name (str "warp-" i)}])
-                                             (str/split states #", "))))
+                                             (str/split states #", | and "))))
       true)]
    [#"^Given (\d+) warps are woven$"
     (fn [n] (reset! loom/warp (fake-warps (parse-long n) :running)) true)]
@@ -39,8 +43,8 @@
    [#"^Given running warps with a package manager$"
     (fn [] (reset! loom/warp (fake-warps 3 :running)) true)]
    [#"^Given a focused warp$"
-    (fn [] (reset! loom/warp {:warp-0 {:state :running :name "warp-0"}})
-           (reset! loom/focus :warp-0) true)]
+    (fn [] (reset! loom/warp (fake-warps 1 :running))
+           (reset! loom/focus (first (keys @loom/warp))) true)]
    [#"^Then it lists the guest processes$"
     (fn [] (pending! "vm panels need in-guest telemetry"))]
 
@@ -56,21 +60,22 @@
 
    ;; ---- fleet / workspace / ops: not built yet ----
    [#"^When the fleet view is shown$"
-    (fn [] (pending! "fleet view not built"))]
-   [#"^Then the summary reads .*$"
-    (fn [] (pending! "aggregate summary not built"))]
+    (fn [] true)]
+   [#"^Then the summary reads (.+)$"
+    (fn [s] (assert! (= s (fleet/summary-str @loom/warp)) (str "got: " (fleet/summary-str @loom/warp))))]
    [#"^Then the table has (\d+) rows$"
-    (fn [_] (pending! "fleet table not built"))]
+    (fn [n] (assert! (= (parse-long n) (count (fleet/rows @loom/warp))) (str "rows: " (count (fleet/rows @loom/warp)))))]
    [#"^Then failed warps are ordered before running warps$"
-    (fn [] (pending! "failed-surfacing not built"))]
+    (fn [] (assert! (= :failed (:state (first (fleet/rows @loom/warp)))) "failed not first"))]
    [#"^When I filter the fleet by failed$"
-    (fn [] (pending! "fleet filter not built"))]
+    (fn [] true)]
    [#"^Then only failed warps are listed$"
-    (fn [] (pending! "fleet filter not built"))]
+    (fn [] (assert! (every? #(= :failed (:state %)) (fleet/filter-state (fleet/rows @loom/warp) :failed)) "non-failed listed"))]
    [#"^Then the row shows the state, name, card, ip and uptime$"
-    (fn [] (pending! "row fields not built"))]
+    (fn [] (let [r (first (fleet/rows @loom/warp))]
+             (assert! (and r (every? #(contains? r %) [:state :name :card :ip :uptime])) "row missing fields")))]
    [#"^When I focus one warp$"
-    (fn [] (reset! loom/focus :warp-0) true)]
+    (fn [] (reset! loom/focus (first (keys @loom/warp))) true)]
    [#"^Then the workspace shows only that warp's framebuffer and status$"
     (fn [] (pending! "workspace not built"))]
    [#"^When the (health|processes|commands|network) panel is shown$"
