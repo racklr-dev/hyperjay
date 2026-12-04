@@ -18,7 +18,7 @@
   (let [s (summary warps)]
     (str (:running s 0) " running, " (:booting s 0) " booting, " (:failed s 0) " failed")))
 
-(defn row
+(defn- row
   "One fleet row from a [warp-id entry] pair."
   [[id e]]
   {:id id
@@ -32,9 +32,9 @@
   "Ordered fleet rows: failed first (they need attention), then booting, then
   running."
   [warps]
-  (sort-by (comp state-rank :state) (map row warps)))
+  (vec (sort-by (comp state-rank :state) (map row warps))))
 
 (defn filter-state
   "Only the rows in `state` (:running/:booting/:failed)."
   [rows state]
-  (filter #(= state (:state %)) rows))
+  (vec (filter #(= state (:state %)) rows)))

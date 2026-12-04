@@ -35,4 +35,5 @@
          wayland    "jolt run examples/desktop-wayland.clj"
          single-app "jolt run examples/single-app.clj"}
 
- :aliases {:test {:extra-paths ["test"]}}}
+ :aliases {:test {:extra-paths ["test"]}
+           :check {:extra-paths ["test"] :main-opts ["-m" "jolt.gherkin.check"]}}}
