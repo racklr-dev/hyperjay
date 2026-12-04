@@ -11,8 +11,8 @@
             [jolt.hyperjay.fleet-ui :as fleet-ui]
             [glimmer-cui.headless :as h]))
 
-(defn pending! [msg] (throw (ex-info "pending" {:pending true :msg msg})))
-(defn assert! [ok msg] (when-not ok (throw (ex-info msg {:fail true}))) true)
+(def pending! jolt.gherkin/pending!)
+(def assert! jolt.gherkin/assert!)
 
 (defonce ^:private warp-counter (atom 0))
 (defn- fake-warps [n state]
