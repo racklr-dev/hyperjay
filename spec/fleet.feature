@@ -28,3 +28,8 @@ Feature: Fleet view (the home screen)
     Given a running warp
     When the fleet view is shown
     Then the row shows the state, name, card, ip and uptime
+
+  Scenario: the fleet view renders
+    Given warps in states running, booting, failed
+    When the fleet view is mounted headlessly
+    Then the fleet view renders the summary and one row per warp
