@@ -8,7 +8,8 @@
 
  :paths ["src"]
 
- :deps {jolt-lang/glimmer-cui {:local/root "../glimmer-cui"}  ; TODO(publish): ship libcui.so (native lib not committed; cmake build needs X11 headers)
+ :deps {jolt-lang/jolt-gherkin {:local/root "../jolt-gherkin"}
+        jolt-lang/glimmer-cui {:local/root "../glimmer-cui"}  ; TODO(publish): ship libcui.so (native lib not committed; cmake build needs X11 headers)
         racklr-dev/jolt-microvm
         {:git/url "https://github.com/racklr-dev/jolt-microvm" :git/sha "ae6821b92c1ef8e9ed6c13e482e0ed64792ad69b"}
         ;; Pin jolt-oci directly so the wizard's tags/list helper resolves to the
