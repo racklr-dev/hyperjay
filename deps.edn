@@ -29,6 +29,7 @@
          :git/sha "8e74cdf6da29e9f2a9f093c07cbd45a307b5101c"}}
 
  :tasks {gui        "jolt run -m jolt.hyperjay"
+         cui        "jolt run -m jolt.hyperjay.main-cui"
          x11        "jolt run examples/desktop-x11.clj"
          wayland    "jolt run examples/desktop-wayland.clj"
          single-app "jolt run examples/single-app.clj"}}
