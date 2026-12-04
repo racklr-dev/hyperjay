@@ -1,7 +1,9 @@
 ;; surface-cui — the glimmer-cui backend for jolt.hyperjay.surface. The framebuffer
-;; is EMBEDDED (CUI has no per-warp top-level windows): :framebuffer returns a
-;; :cui/immediate pane that polls the frame file, uploads the RGBA as a
-;; cui_texture and draws it each frame. Input mapping is a later slice.
+;; is EMBEDDED (CUI has no per-warp windows): :framebuffer returns a :cui/immediate
+;; pane that polls the frame file, uploads the RGBA as a cui_texture, draws it,
+;; and forwards CUI keyboard/mouse to the guest (absolute mouse + edge-detected
+;; keys). Input is gated on cui_wants_keyboard/cui_wants_mouse (CUI's global
+;; focus/hover), so typing in the sidebar doesn't leak into the guest.
 (ns jolt.hyperjay.surface-cui
   (:require [jolt.hyperjay.surface :as surface]
             [jolt.hyperjay.vm :as loom]
@@ -10,16 +12,63 @@
             [cui.raw :as raw]
             [jolt.ffi :as ffi]))
 
+;; CUI key code -> Linux evdev keycode (CUI's enum is alphabetical A..Z; Linux
+;; keycodes are QWERTY positions).
+(def ^:private key-map
+  {1 15 2 28 3 1 4 14 5 111 6 57          ; tab enter esc backspace delete space
+   7 105 8 106 9 103 10 108               ; left right up down
+   11 102 12 107 13 104 14 109            ; home end pgup pgdn
+   15 30 16 48 17 46 18 32 19 18 20 33 21 34 22 35 23 23 24 36 25 37 26 38 27 50 28 49 29 24 30 25
+   31 16 32 19 33 31 34 20 35 22 36 47 37 17 38 45 39 21 40 44
+   41 11 42 2 43 3 44 4 45 5 46 6 47 7 48 8 49 9 50 10
+   51 12 52 13 53 51 54 52 55 53
+   56 59 57 60 58 61 59 62 60 63 61 64})  ; F1..F6
+
+(def ^:private btn-map {0 0x110 1 0x111 2 0x112})  ; CUI left/right/middle -> BTN_*
+
+;; per-warp input state for edge detection (press vs release, button vs no)
+(defonce ^:private input-state (atom {}))
+
 (defn- read-frame [warp-id]
   (when-let [path (get-in @loom/warp [warp-id :display :display-path])]
     (try (fb/frame-file-bytes->frame (fs/read-all-bytes path))
          (catch Exception _ nil))))
 
+(defn- poll-keys! [ui warp-id]
+  (let [st (get @input-state warp-id {:down #{}})
+        down (into #{} (for [[cui-k linux-k] key-map
+                             :when (raw/cui_key_down ui cui-k)]
+                         linux-k))]
+    (doseq [k down :when (not (contains? (:down st) k))]        ; press edge
+      (loom/send-key! warp-id k true))
+    (doseq [k (:down st) :when (not (contains? down k))]         ; release edge
+      (loom/send-key! warp-id k false))
+    (swap! input-state assoc-in [warp-id :down] down)))
+
+(defn- poll-mouse! [ui warp-id]
+  (let [st (get @input-state warp-id {:btn #{}})
+        pos (raw/cui_mouse_pos ui)]
+    (loom/send-mouse-event! warp-id {:type 3 :code 0 :value (int (:x pos))})  ; ABS_X
+    (loom/send-mouse-event! warp-id {:type 3 :code 1 :value (int (:y pos))})  ; ABS_Y
+    (loom/send-mouse-event! warp-id {:type 0 :code 0 :value 0})               ; SYN
+    (let [btns (into #{} (for [[cui-b linux-b] btn-map
+                               :when (raw/cui_mouse_down ui cui-b)]
+                           linux-b))]
+      (doseq [b btns :when (not (contains? (:btn st) b))]
+        (loom/send-mouse-event! warp-id {:type 1 :code b :value 1}))
+      (doseq [b (:btn st) :when (not (contains? btns b))]
+        (loom/send-mouse-event! warp-id {:type 1 :code b :value 0}))
+      (swap! input-state assoc-in [warp-id :btn] btns))))
+
 (defn- framebuffer-render [warp-id]
-  "The :cui/immediate render fn: read the latest frame, create a texture from its
-  RGBA, draw it, destroy it. Re-created per frame — CUI copies on create and has
-  no update path, so this is the correct (if heavy) first cut."
+  "The :cui/immediate render fn: draw the latest frame as a texture, then poll
+  and forward CUI input to the guest. Re-created per frame — CUI copies on
+  create and has no update path."
   (fn [ui]
+    (when (raw/cui_wants_keyboard ui)
+      (poll-keys! ui warp-id))
+    (when (raw/cui_wants_mouse ui)
+      (poll-mouse! ui warp-id))
     (when-let [{:keys [width height bytes]} (read-frame warp-id)]
       (let [n (alength bytes)
             ptr (ffi/alloc n)]
@@ -32,16 +81,16 @@
 
 (defn install! []
   (surface/install!
-    {:window-open?   (fn [_id] false)     ; no per-warp top-level windows
-     :raise!         (fn [_id] nil)
+    {:window-open?    (fn [_id] false)
+     :raise!          (fn [_id] nil)
      :ensure-syncing! (fn [] nil)
-     :close-all!     (fn [] nil)
-     :copy!          (fn [_s] nil)
-     :silence!       (fn [] nil)
-     :modal-open!    (fn [_opts] nil)     ; wizard dialog: a later slice (CUI :dialog)
-     :modal-close!   (fn [_h] nil)
-     :mount-fb!      (fn [_warp-id] nil)  ; no separate window; embedded via :framebuffer
-     :close-fb!      (fn [_warp-id] nil)
-     :send-input!    (fn [_warp-id _ev] nil)
-     :framebuffer    (fn [warp-id _entry]
-                       [:cui/immediate {:render (framebuffer-render warp-id)}])}))
+     :close-all!      (fn [] nil)
+     :copy!           (fn [_s] nil)
+     :silence!        (fn [] nil)
+     :modal-open!     (fn [_opts] nil)
+     :modal-close!    (fn [_h] nil)
+     :mount-fb!       (fn [_warp-id] nil)
+     :close-fb!       (fn [_warp-id] nil)
+     :send-input!     (fn [_warp-id _ev] nil)
+     :framebuffer     (fn [warp-id _entry]
+                        [:cui/immediate {:render (framebuffer-render warp-id)}])}))
