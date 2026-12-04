@@ -1,0 +1,21 @@
+JOLT ?= /home/jm/.local/bin/jolt
+SPEC_DIR := spec
+
+.PHONY: spec test ci deps clean
+
+# Run the BDD spec (Gherkin feature files -> step definitions).
+spec:
+	$(JOLT) run -m jolt.hyperjay.bdd.runner $(SPEC_DIR)
+
+# The existing unit/integration tests.
+test:
+	$(JOLT) run test/geometry_test.clj
+
+# Full gate: unit tests then the spec.
+ci: test spec
+
+deps:
+	@echo "hyperjay deps are pinned in deps.edn (glimmer-cui is :local/root — build its native lib first)"
+
+clean:
+	rm -rf target
