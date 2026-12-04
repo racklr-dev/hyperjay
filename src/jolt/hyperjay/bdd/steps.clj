@@ -7,7 +7,9 @@
 (ns jolt.hyperjay.bdd.steps
   (:require [clojure.string :as str]
             [jolt.hyperjay.vm :as loom]
-            [jolt.hyperjay.fleet :as fleet]))
+            [jolt.hyperjay.fleet :as fleet]
+            [jolt.hyperjay.fleet-ui :as fleet-ui]
+            [glimmer-cui.headless :as h]))
 
 (defn pending! [msg] (throw (ex-info "pending" {:pending true :msg msg})))
 (defn assert! [ok msg] (when-not ok (throw (ex-info msg {:fail true}))) true)
@@ -74,6 +76,25 @@
    [#"^Then the row shows the state, name, card, ip and uptime$"
     (fn [] (let [r (first (fleet/rows @loom/warp))]
              (assert! (and r (every? #(contains? r %) [:state :name :card :ip :uptime])) "row missing fields")))]
+
+   ;; ---- functional UI: mount the component headlessly + assert the rendered tree ----
+   [#"^When the fleet view is mounted headlessly$"
+    (fn []
+      (let [s (h/open {:width 640 :height 480})]
+        (h/mount! s [fleet-ui/fleet-view])
+        (h/step! s 5)
+        (h/screenshot! s "/tmp/fleet-view.png")
+        (h/close! s))
+      (assert! (.exists (java.io.File. "/tmp/fleet-view.png")) "no screenshot written"))]
+   [#"^Then the fleet view renders the summary and one row per warp$"
+    (fn []
+      (let [v (fleet-ui/fleet-view)
+            tags (filter vector? (tree-seq coll? seq v))
+            heading (some #(when (= :heading (first %)) (second %)) tags)
+            rows (count (filter #(= :row (first %)) tags))]
+        (assert! heading "no heading")
+        (assert! (= (fleet/summary-str @loom/warp) (:text heading)) (str "heading text " (:text heading)))
+        (assert! (= (count @loom/warp) rows) (str "rows " rows))))]
    [#"^When I focus one warp$"
     (fn [] (reset! loom/focus (first (keys @loom/warp))) true)]
    [#"^Then the workspace shows only that warp's framebuffer and status$"
