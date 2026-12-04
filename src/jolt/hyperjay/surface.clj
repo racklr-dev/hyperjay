@@ -27,3 +27,4 @@
 (defn mount-fb! [warp-id] (call :mount-fb! warp-id))
 (defn close-fb! [warp-id] (call :close-fb! warp-id))
 (defn send-input! [warp-id ev] (call :send-input! warp-id ev))
+(defn framebuffer [warp-id entry] (call :framebuffer warp-id entry))

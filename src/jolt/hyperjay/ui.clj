@@ -107,19 +107,6 @@
                        "This thread has no display; attach its console from the inspector.")]
             :wrap true :xalign 0.5}]])
 
-(defn- detached-display
-  "The middle pane for a running display thread: the framebuffer now lives in its
-  own top-level window (display-window), so this is a pointer back to it."
-  [id entry]
-  [:vbox {:spacing 8 :margin 12 :hexpand true :vexpand true
-          :valign :center :halign :center}
-   [:label {:markup [:span {:foreground "#8e939d"}
-                     (str "The guest display for " (:name entry)
-                          " is shown in its own window.")]
-            :wrap true :xalign 0.5}]
-   [:button {:label "Raise display window"
-             :on-click #(surface/raise! id)}]])
-
 (defn content-pane
   "The middle pane: a pointer to the focused thread's detached display window,
   or guidance when there is nothing to show."
@@ -128,9 +115,7 @@
         entry (get @loom/warp sel)]
     [:frame {:label "Display" :hexpand true :vexpand true}
      (if (and sel entry (= :running (:state entry)) (:display entry))
-       (if (surface/window-open? sel)
-         [detached-display sel entry]
-         [empty-content])
+       (or (surface/framebuffer sel entry) [empty-content])
        [empty-content])]))
 
 ;; --- inspector ---------------------------------------------------------------
