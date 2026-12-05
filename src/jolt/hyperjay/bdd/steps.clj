@@ -91,7 +91,7 @@
       (assert! (.exists (java.io.File. "/tmp/fleet-view.png")) "no screenshot written"))]
    [#"^Then the fleet view renders the summary and one row per warp$"
     (fn []
-      (let [v (fleet-ui/fleet-view)
+      (let [v (fleet-ui/fleet-view @loom/warp)
             tags (filter vector? (tree-seq coll? seq v))
             summary (some #(when (= :label (first %)) (second %)) tags)
             buttons (count (filter #(= :button (first %)) tags))]

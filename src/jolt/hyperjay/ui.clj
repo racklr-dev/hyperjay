@@ -252,6 +252,18 @@
       [:label {:markup [:i "Select a warp from the sidebar."] :wrap true :xalign 0.5}])]])
 
 ;; --- the bench ---------------------------------------------------------------
+(defn- weave-section
+  "The card rack: weave a card into a new warp (and focus it), or open the
+  registry wizard."
+  []
+  [:vbox {:spacing 4}
+   [:label {:markup [:b "Weave"]}]
+   (for [id (cards/card-ids)]
+     [:button {:label (str "+ " (:name (cards/card-by-id id)))
+               :on-click #(let [w (loom/weave! id)] (reset! loom/focus w))}])
+   [:button {:label "+ New from registry\u2026"
+             :on-click #(wizard/open-modal!)}]])
+
 (defn bench
   "The bench, fleet-first: the fleet list when nothing is focused; the focused
   warp's workspace (framebuffer + inspector) when one is."
@@ -262,4 +274,6 @@
      [:hbox {:spacing 8}
       [content-pane]
       [inspector]]]
-    [fleet-ui/fleet-view]))
+    [:vbox {:spacing 8 :margin 8}
+     [fleet-ui/fleet-view]
+     [weave-section]]))
