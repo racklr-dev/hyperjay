@@ -9,10 +9,13 @@
             [jolt.hyperjay.vm :as loom]
             [jolt.hyperjay.fleet :as fleet]
             [jolt.hyperjay.fleet-ui :as fleet-ui]
+            [jolt.hyperjay.cui :as cui]
             [glimmer-cui.headless :as h]))
 
 (def pending! jolt.gherkin/pending!)
 (def assert! jolt.gherkin/assert!)
+
+(cui/install!)  ; register the shim tags so the fleet view mounts headlessly
 
 (defonce ^:private warp-counter (atom 0))
 (defn- fake-warps [n state]
@@ -90,11 +93,10 @@
     (fn []
       (let [v (fleet-ui/fleet-view)
             tags (filter vector? (tree-seq coll? seq v))
-            heading (some #(when (= :heading (first %)) (second %)) tags)
-            rows (count (filter #(= :row (first %)) tags))]
-        (assert! heading "no heading")
-        (assert! (= (fleet/summary-str @loom/warp) (:text heading)) (str "heading text " (:text heading)))
-        (assert! (= (count @loom/warp) rows) (str "rows " rows))))]
+            summary (some #(when (= :label (first %)) (second %)) tags)
+            buttons (count (filter #(= :button (first %)) tags))]
+        (assert! (= (fleet/summary-str @loom/warp) (:label summary)) (str "summary " (:label summary)))
+        (assert! (= (count @loom/warp) buttons) (str "buttons " buttons))))]
    [#"^When I focus one warp$"
     (fn [] (reset! loom/focus (first (keys @loom/warp))) true)]
    [#"^Then the workspace shows only that warp's framebuffer and status$"
