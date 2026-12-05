@@ -1,3 +1,4 @@
 .jolt/
 .cpcache/
 target/
+.writ-cache/
