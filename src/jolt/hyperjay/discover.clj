@@ -10,9 +10,15 @@
 
 (defn- sh-str [& cmd]
   (let [p (.start (java.lang.ProcessBuilder. (into-array String cmd)))]
-    (let [out (slurp (.getInputStream p))]
-      (.waitFor p)
-      out)))
+    (try
+      (let [out (slurp (.getInputStream p))]
+        (.waitFor p)
+        out)
+      (finally
+        (try (.close (.getInputStream p)) (catch Throwable _))
+        (try (.close (.getErrorStream p)) (catch Throwable _))
+        (try (.close (.getOutputStream p)) (catch Throwable _))
+        (.destroy p)))))
 
 ;; re-export the pure parsing (writ checks it in its own namespace)
 (def tap-from-config pure/tap-from-config)
