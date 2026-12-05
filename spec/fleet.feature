@@ -46,3 +46,9 @@ Feature: Fleet view (the home screen)
     Given warps in states running, booting, failed
     When the fleet view is mounted headlessly
     Then the fleet view renders the summary and one row per warp
+
+  @covered-by jolt.hyperjay.discover/tap-from-config
+  @covered-by-test jolt.hyperjay.discover-test/tap-from-config
+  @covered-by-writ jolt.hyperjay.discover-spec
+  Scenario: a runner config yields its tap and ip
+    Then parsing yields tap jolt73 and ip 10.44.73.92

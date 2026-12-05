@@ -10,6 +10,7 @@
             [jolt.hyperjay.fleet :as fleet]
             [jolt.hyperjay.fleet-ui :as fleet-ui]
             [jolt.hyperjay.cui :as cui]
+            [jolt.hyperjay.discover :as d]
             [glimmer-cui.headless :as h]))
 
 (def pending! jolt.gherkin/pending!)
@@ -81,6 +82,11 @@
              (assert! (and r (every? #(contains? r %) [:state :name :card :ip :uptime])) "row missing fields")))]
 
    ;; ---- functional UI: mount the component headlessly + assert the rendered tree ----
+   [#"^Then parsing yields tap (\S+) and ip (\S+)$"
+    (fn [tap ip]
+      (assert! (= tap (d/tap-from-config (str "{\"tap\":\"" tap "\"}"))) (str "tap " (d/tap-from-config (str "{\"tap\":\"" tap "\"}"))))
+      (assert! (= ip (d/ip-from-lease-line (str "0 0 " ip " * *"))) (str "ip " (d/ip-from-lease-line (str "0 0 " ip " * *")))))]
+
    [#"^When the fleet view is mounted headlessly$"
     (fn []
       (let [s (h/open {:width 640 :height 480})]
