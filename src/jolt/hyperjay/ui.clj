@@ -14,6 +14,7 @@
             [jolt.hyperjay.library :as lib]
             [jolt.hyperjay.wizard :as wizard]
             [jolt.hyperjay.surface :as surface]  ; backend-neutral display/window facade
+            [jolt.hyperjay.fleet-ui :as fleet-ui]
             [glimmer.ratom :as r]))
 
 (defn- state-color [state]
@@ -252,11 +253,13 @@
 
 ;; --- the bench ---------------------------------------------------------------
 (defn bench
-  "The whole bench: sidebar, content, inspector."
+  "The bench, fleet-first: the fleet list when nothing is focused; the focused
+  warp's workspace (framebuffer + inspector) when one is."
   []
-  [:hbox {:spacing 8 :margin 8}
-   [sidebar]
-   [:separator {:orientation :vertical :vexpand true}]
-   [content-pane]
-   [:separator {:orientation :vertical :vexpand true}]
-   [inspector]])
+  (if @loom/focus
+    [:vbox {:spacing 8 :margin 8}
+     [:button {:label "\u2190 Fleet" :on-click #(reset! loom/focus nil)}]
+     [:hbox {:spacing 8}
+      [content-pane]
+      [inspector]]]
+    [fleet-ui/fleet-view]))

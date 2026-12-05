@@ -1,18 +1,16 @@
-;; jolt.hyperjay.fleet-ui — the fleet view component (P0 UI). Renders the
-;; aggregate summary + one row per warp using CUI-native widgets (no hyperjay
-;; shim needed — these are glimmer-cui's own tags). Pure over @loom/warp via
-;; jolt.hyperjay.fleet.
+;; jolt.hyperjay.fleet-ui — the fleet view, the bench's home screen (P0 UI).
+;; Renders the aggregate summary + one clickable row per warp (state, name,
+;; card, ip); clicking a row focuses that warp. Uses the shim tags (:vbox/:label/
+;; :button), so it runs on both glimmer-gtk and glimmer-cui.
 (ns jolt.hyperjay.fleet-ui
   (:require [jolt.hyperjay.fleet :as fleet]
             [jolt.hyperjay.vm :as loom]))
 
 (defn fleet-view
-  "The fleet home screen: a heading with the aggregate summary, then one row per
-  warp (state badge + name + card + ip)."
+  "The fleet home screen: a summary heading, then one clickable row per warp."
   []
-  [:column {:pad 12 :gap 8}
-   [:heading {:text (fleet/summary-str @loom/warp) :level 2}]
+  [:vbox {:spacing 8 :margin 8}
+   [:label {:label (fleet/summary-str @loom/warp)}]
    (for [r (fleet/rows @loom/warp)]
-     [:row {:gap 8}
-      [:badge {:text (name (:state r))}]
-      [:text {:text (str (or (:name r) "") "  " (or (:card r) "") "  " (or (:ip r) ""))}]])])
+     [:button {:label (str (name (:state r)) "  " (or (:name r) "") "  " (or (:card r) "") "  " (or (:ip r) ""))
+               :on-click #(reset! loom/focus (:id r))}])])
