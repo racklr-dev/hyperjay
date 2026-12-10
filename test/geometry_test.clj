@@ -74,10 +74,18 @@
     (check! (str "round-trip (" wx "," wy ") -> (" fx "," fy ") in-bounds")
             (and (<= 0 fx 639) (<= 0 fy 479)) [fx fy])))
 
-;; --- canvas-handlers wires the GL-area handlers (incl. :on-resize) ----------
+;; --- canvas-handlers wires the GL-area handlers (buttons ride ensure-mouse!) -
 (let [h (d/canvas-handlers :warp-fake)]
   (check! "canvas-handlers wires :on-resize" (fn? (:on-resize h)) (:on-resize h))
   (check! "canvas-handlers wires :on-render" (fn? (:on-render h)) nil)
-  (check! "canvas-handlers wires :on-button" (fn? (:on-button h)) nil))
+  (check! "canvas-handlers wires :on-motion" (fn? (:on-motion h)) nil)
+  (check! "canvas-handlers wires :on-realize" (fn? (:on-realize h)) nil)
+  (check! "canvas-handlers wires :on-tick" (fn? (:on-tick h)) nil)
+  ;; Buttons do NOT ride the :on-button prop: glimmer-gl's prop hardcodes
+  ;; button 1 (it cannot express middle/right), so hyperjay attaches one
+  ;; GestureClick per button, pinned via gtk-gesture-single-set-button, in
+  ;; ensure-mouse! — wired from :on-realize. Pin that real contract.
+  (check! "button path: ensure-mouse! resolves" (fn? @(ns-resolve 'jolt.hyperjay.display 'ensure-mouse!)) nil)
+  (check! "button path: button! resolves" (fn? @(ns-resolve 'jolt.hyperjay.display 'button!)) nil))
 
 (println "geometry test: ALL PASS")
