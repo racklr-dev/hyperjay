@@ -13,8 +13,8 @@
             [jolt.hyperjay.discover :as d]
             [glimmer-cui.headless :as h]))
 
-(def pending! jolt.gherkin/pending!)
-(def assert! jolt.gherkin/assert!)
+(def pending! tbd/pending!)
+(def assert! tbd/assert!)
 
 (cui/install!)  ; register the shim tags so the fleet view mounts headlessly
 

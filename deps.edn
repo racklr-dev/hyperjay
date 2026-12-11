@@ -8,7 +8,7 @@
 
  :paths ["src"]
 
- :deps {jolt-lang/jolt-gherkin {:local/root "../jolt-gherkin"}
+ :deps {jolt-lang/tbd {:local/root "../tbd"}
         jolt-lang/glimmer-cui {:local/root "../glimmer-cui"}  ; TODO(publish): ship libcui.so (native lib not committed; cmake build needs X11 headers)
         racklr-dev/jolt-microvm
         {:git/url "https://github.com/racklr-dev/jolt-microvm" :git/sha "ee861563cce6e2cc9921fbbf91de08e5c8ed9126"}
@@ -36,4 +36,4 @@
          single-app "jolt run examples/single-app.clj"}
 
  :aliases {:test {:extra-paths ["test"]}
-           :check {:extra-paths ["test"] :main-opts ["-m" "jolt.gherkin.check"]}}}
+           :check {:extra-paths ["test"] :main-opts ["-m" "tbd.check"]}}}
