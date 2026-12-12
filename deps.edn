@@ -11,7 +11,7 @@
  :deps {jolt-lang/tbd {:local/root "../tbd"}
         jolt-lang/glimmer-cui {:local/root "../glimmer-cui"}  ; TODO(publish): ship libcui.so (native lib not committed; cmake build needs X11 headers)
         racklr-dev/jolt-microvm
-        {:git/url "https://github.com/racklr-dev/jolt-microvm" :git/sha "c345cb416e0fb79f45f08761df6aa086123aa093"}
+        {:git/url "https://github.com/racklr-dev/jolt-microvm" :git/sha "e195621873510480b2eb3cbd4d86371bfd63166b"}
         ;; Pin jolt-oci directly so the wizard's tags/list helper resolves to the
         ;; version that has it (jolt-microvm's transitive pin predates it).
         jolt-lang/jolt-oci
