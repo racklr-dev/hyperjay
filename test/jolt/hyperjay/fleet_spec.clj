@@ -1,17 +1,17 @@
 ;; jolt.hyperjay.fleet-spec — writ laws over the fleet data layer.
 (ns jolt.hyperjay.fleet-spec
-  (:require [writ.spec :refer [spec ann law graph]]))
+  (:require [writ.spec :refer [spec ann law graph refine]]))
 
 (spec jolt.hyperjay.fleet {:require :tested})
 
 (ann summary [(Map Keyword (Map Keyword Any)) -> (Map Any Nat)])
 (ann summary-str [(Map Keyword (Map Keyword Any)) -> String])
-(ann rows [(Map Keyword (Map Keyword Any)) -> (Vec (Map Keyword Any))])
+(ann rows [Warps -> Rows])
 (ann filter-state [(Vec (Map Keyword Any)) Keyword -> (Vec (Map Keyword Any))])
 
-(graph fleet
-  {:states {:warps (Map Keyword (Map Keyword Any)), :rows (Vec (Map Keyword Any))}
-   :edges  {:warps {[rows] #{:rows}}}})
+(refine Rows (Vec (Map Keyword Any)))
+(refine Warps (Map Keyword (Map Keyword Any)))
+
 
 (defn- running-count [ws]
   (count (filter #(= :running (:state %)) (vals ws))))
