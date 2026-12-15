@@ -20,10 +20,10 @@
 
 (defn poll-state [id]
   (loop [n 0]
-    (let [s (get-in @loom/warp [id :state])]
+    (let [s (get-in @loom/vms [id :state])]
       (if (and (< n 600) (not (#{:running :failed} s)))
         (do (Thread/sleep 500) (recur (inc n)))
-        (get @loom/warp id)))))
+        (get @loom/vms id)))))
 
 (defn check! [label ok detail]
   (println (str (if ok "PASS " "FAIL ") label (when detail (str "  " detail))))
@@ -68,14 +68,14 @@
         (do (Thread/sleep 250) (recur (inc n)))))))
 
 (let [card (cards/make-card :desktop-x11)
-      id (loom/weave-card! card)]
+      id (loom/start-card! card)]
   (println (str "weaving " id " ..."))
   (try
     (let [e (poll-state id)]
       (check! "desktop-x11 boots to :running" (= :running (:state e))
               (str "state=" (:state e) " err=" (:error e))))
 
-    (let [disp (get-in @loom/warp [id :display])]
+    (let [disp (get-in @loom/vms [id :display])]
       (check! "display carries a :display-path" (some? (:display-path disp))
               (pr-str disp))
       (check! "display declares 1280x720" (and (= 1280 (:width disp)) (= 720 (:height disp)))
@@ -103,4 +103,4 @@
 
     (println "frame e2e: ALL PASS")
     (finally
-      (try (loom/cut! id) (catch Exception _)))))
+      (try (loom/stop! id) (catch Exception _)))))

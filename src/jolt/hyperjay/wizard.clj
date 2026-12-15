@@ -1,10 +1,10 @@
 ;; The registry wizard — guided creation from any docker image:tag.
 ;;
-;; pick image:tag -> weave (jolt-microvm pulls the image) -> the profile decides
+;; pick image:tag -> start (jolt-microvm pulls the image) -> the profile decides
 ;; what runs. The image entry is free text and accepts ANY OCI reference
 ;; (alpine:3.20, debian:12, ghcr.io/org/img:v1, …): jolt-microvm's rootfs pulls
 ;; any docker tag. "Browse tags" lists the tags of whatever registry/repo the
-;; entry resolves to (jolt.oci/tags), fetched on a shuttle thread so network I/O
+;; entry resolves to (jolt.oci/tags), fetched on a task thread so network I/O
 ;; never blocks the GTK main thread. Weave hands cards/make-card the image
 ;; verbatim; the profile decides the apk package set (so non-alpine images must
 ;; already carry those packages, or use the plain exec path).
@@ -65,7 +65,7 @@
     :else [3 0 t]))
 
 (defn load-tags!
-  "Fetch tags for the registry/repo the current image resolves to, on a shuttle
+  "Fetch tags for the registry/repo the current image resolves to, on a task
   thread."
   []
   (when-not (= :loading (:status @wizard))
@@ -84,13 +84,13 @@
             (when @wizard-modal
               (swap! wizard assoc :status :error :error (or (ex-message e) (str e))))))))))
 
-(defn weave!
-  "Weave the selected profile on the selected image, focus the new warp, and
+(defn start!
+  "Start the selected profile on the selected image, focus the new vm, and
   dismiss the wizard modal."
   []
   (let [{:keys [image profile]} @wizard
         card (cards/make-card profile image)]
-    (reset! loom/focus (loom/weave-card! card)))
+    (reset! loom/focus (loom/start-card! card)))
   (close-modal!))
 
 ;; --- pane --------------------------------------------------------------------
@@ -105,7 +105,7 @@
         selected? (= pid (:profile @wizard))]
     [:button {:label (str (if selected? "▸ " "  ") (:name p))
               :hexpand true :halign :fill
-              :tooltip (:warp p)
+              :tooltip (:desc p)
               :on-click #(swap! wizard assoc :profile pid)}]))
 
 ;; --- tag list (filter + cap) -------------------------------------------------
@@ -130,7 +130,7 @@
 
 (defn wizard-pane
   "The guided-creation pane: type any image:tag, browse its tags, pick a profile,
-  then weave."
+  then start."
   []
   (let [{:keys [status error image tags profile tag-filter tag-show-all]} @wizard
         {:keys [registry repo]} (image-ref image)
@@ -173,7 +173,7 @@
      [:primary-button {:label (str "Weave " image)
                        :hexpand true
                        :sensitive (not= :loading status)
-                       :on-click #(weave!)}]]))
+                       :on-click #(start!)}]]))
 
 ;; --- windowed modal ----------------------------------------------------------
 (defonce wizard-modal

@@ -12,17 +12,17 @@
     (println (:stdout r))
     (when-not (str/blank? (:stderr r)) (println "[stderr]" (:stderr r)))))
 
-(let [id (loom/weave! :desktop-x11)]
+(let [id (loom/start! :desktop-x11)]
   (loop [n 0]
-    (let [s (get-in @loom/warp [id :state])]
+    (let [s (get-in @loom/vms [id :state])]
       (if (and (< n 600) (not (#{:running :failed} s)))
         (do (Thread/sleep 500) (recur (inc n)))
         (do
           (println "state:" s)
-          (when-let [v (get-in @loom/warp [id :vm])]
+          (when-let [v (get-in @loom/vms [id :vm])]
             (dump! v "Xorg.0.log" "cat /tmp/Xorg.0.log 2>&1 || true")
             (dump! v "xorg.log" "cat /tmp/xorg.log 2>&1 || true")
             (dump! v "/dev/dri" "ls -la /dev/dri/ 2>&1 || true")
             (dump! v "virtio/drm modules" "grep -iE 'virtio|drm|gpu' /proc/modules 2>/dev/null || true")
             (dump! v "X procs" "ps aux 2>/dev/null | grep -iE 'Xorg|openbox|xterm' | grep -v grep || true"))
-          (loom/cut! id))))))
+          (loom/stop! id))))))

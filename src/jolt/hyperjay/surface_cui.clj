@@ -1,5 +1,5 @@
 ;; surface-cui — the glimmer-cui backend for jolt.hyperjay.surface. The framebuffer
-;; is EMBEDDED (CUI has no per-warp windows): :framebuffer returns a :cui/immediate
+;; is EMBEDDED (CUI has no per-vm windows): :framebuffer returns a :cui/immediate
 ;; pane that polls the frame file, uploads the RGBA as a cui_texture, draws it,
 ;; and forwards CUI keyboard/mouse to the guest (absolute mouse + edge-detected
 ;; keys). Input is gated on cui_wants_keyboard/cui_wants_mouse (CUI's global
@@ -26,50 +26,50 @@
 
 (def ^:private btn-map {0 0x110 1 0x111 2 0x112})  ; CUI left/right/middle -> BTN_*
 
-;; per-warp input state for edge detection (press vs release, button vs no)
+;; per-vm input state for edge detection (press vs release, button vs no)
 (defonce ^:private input-state (atom {}))
 
-(defn- read-frame [warp-id]
-  (when-let [path (get-in @loom/warp [warp-id :display :display-path])]
+(defn- read-frame [vm-id]
+  (when-let [path (get-in @loom/vms [vm-id :display :display-path])]
     (try (fb/frame-file-bytes->frame (fs/read-all-bytes path))
          (catch Exception _ nil))))
 
-(defn- poll-keys! [ui warp-id]
-  (let [st (get @input-state warp-id {:down #{}})
+(defn- poll-keys! [ui vm-id]
+  (let [st (get @input-state vm-id {:down #{}})
         down (into #{} (for [[cui-k linux-k] key-map
                              :when (raw/cui_key_down ui cui-k)]
                          linux-k))]
     (doseq [k down :when (not (contains? (:down st) k))]        ; press edge
-      (loom/send-key! warp-id k true))
+      (loom/send-key! vm-id k true))
     (doseq [k (:down st) :when (not (contains? down k))]         ; release edge
-      (loom/send-key! warp-id k false))
-    (swap! input-state assoc-in [warp-id :down] down)))
+      (loom/send-key! vm-id k false))
+    (swap! input-state assoc-in [vm-id :down] down)))
 
-(defn- poll-mouse! [ui warp-id]
-  (let [st (get @input-state warp-id {:btn #{}})
+(defn- poll-mouse! [ui vm-id]
+  (let [st (get @input-state vm-id {:btn #{}})
         pos (raw/cui_mouse_pos ui)]
-    (loom/send-mouse-event! warp-id {:type 3 :code 0 :value (int (:x pos))})  ; ABS_X
-    (loom/send-mouse-event! warp-id {:type 3 :code 1 :value (int (:y pos))})  ; ABS_Y
-    (loom/send-mouse-event! warp-id {:type 0 :code 0 :value 0})               ; SYN
+    (loom/send-mouse-event! vm-id {:type 3 :code 0 :value (int (:x pos))})  ; ABS_X
+    (loom/send-mouse-event! vm-id {:type 3 :code 1 :value (int (:y pos))})  ; ABS_Y
+    (loom/send-mouse-event! vm-id {:type 0 :code 0 :value 0})               ; SYN
     (let [btns (into #{} (for [[cui-b linux-b] btn-map
                                :when (raw/cui_mouse_down ui cui-b)]
                            linux-b))]
       (doseq [b btns :when (not (contains? (:btn st) b))]
-        (loom/send-mouse-event! warp-id {:type 1 :code b :value 1}))
+        (loom/send-mouse-event! vm-id {:type 1 :code b :value 1}))
       (doseq [b (:btn st) :when (not (contains? btns b))]
-        (loom/send-mouse-event! warp-id {:type 1 :code b :value 0}))
-      (swap! input-state assoc-in [warp-id :btn] btns))))
+        (loom/send-mouse-event! vm-id {:type 1 :code b :value 0}))
+      (swap! input-state assoc-in [vm-id :btn] btns))))
 
-(defn- framebuffer-render [warp-id]
+(defn- framebuffer-render [vm-id]
   "The :cui/immediate render fn: draw the latest frame as a texture, then poll
   and forward CUI input to the guest. Re-created per frame — CUI copies on
   create and has no update path."
   (fn [ui]
     (when (raw/cui_wants_keyboard ui)
-      (poll-keys! ui warp-id))
+      (poll-keys! ui vm-id))
     (when (raw/cui_wants_mouse ui)
-      (poll-mouse! ui warp-id))
-    (when-let [{:keys [width height bytes]} (read-frame warp-id)]
+      (poll-mouse! ui vm-id))
+    (when-let [{:keys [width height bytes]} (read-frame vm-id)]
       (let [n (alength bytes)
             ptr (ffi/alloc n)]
         (ffi/write-array ptr bytes)
@@ -89,8 +89,8 @@
      :silence!        (fn [] nil)
      :modal-open!     (fn [_opts] nil)
      :modal-close!    (fn [_h] nil)
-     :mount-fb!       (fn [_warp-id] nil)
-     :close-fb!       (fn [_warp-id] nil)
-     :send-input!     (fn [_warp-id _ev] nil)
-     :framebuffer     (fn [warp-id _entry]
-                        [:cui/immediate {:render (framebuffer-render warp-id)}])}))
+     :mount-fb!       (fn [_vm-id] nil)
+     :close-fb!       (fn [_vm-id] nil)
+     :send-input!     (fn [_vm-id _ev] nil)
+     :framebuffer     (fn [vm-id _entry]
+                        [:cui/immediate {:render (framebuffer-render vm-id)}])}))

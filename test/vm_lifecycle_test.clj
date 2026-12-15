@@ -1,6 +1,6 @@
 ;; TDD for the correctness-critical loom seams (catalogue section 4.4/6.2):
-;; weave! throws on unknown card, cut! focus/entry invariants, publish-vm!
-;; atomic publish-or-refuse, shutdown! clean teardown. Fake warp entries (no VM
+;; start! throws on unknown card, stop! focus/entry invariants, publish-vm!
+;; atomic publish-or-refuse, shutdown! clean teardown. Fake vm entries (no VM
 ;; boot) so the state-machine edges are tested fast and hermetically.
 ;;
 ;;   cd /home/jm/projects/jolt/hyperjay
@@ -16,56 +16,56 @@
 
 (def publish-vm! @(resolve 'jolt.hyperjay.vm/publish-vm!))
 
-;; --- weave! throws on an unknown card-id (carries :known) --------------------
-(let [threw (try (loom/weave! :no-such-card) nil
+;; --- start! throws on an unknown card-id (carries :known) --------------------
+(let [threw (try (loom/start! :no-such-card) nil
                  (catch Exception e (ex-data e)))]
-  (check! "weave! throws on unknown card-id"
+  (check! "start! throws on unknown card-id"
           (and threw (= :no-such-card (:card-id threw))
                (= (cards/card-ids) (:known threw)))
           threw))
 
-;; --- cut! drops the entry and clears focus ONLY for the cut id ---------------
-(reset! loom/warp {})
-(swap! loom/warp assoc :w1 {:id :w1 :state :booting :vm nil})
-(swap! loom/warp assoc :w2 {:id :w2 :state :booting :vm nil})
+;; --- stop! drops the entry and clears focus ONLY for the cut id ---------------
+(reset! loom/vms {})
+(swap! loom/vms assoc :w1 {:id :w1 :state :booting :vm nil})
+(swap! loom/vms assoc :w2 {:id :w2 :state :booting :vm nil})
 (reset! loom/focus :w1)
-(loom/cut! :w2)
-(check! "cut! keeps focus when cutting a different warp"
+(loom/stop! :w2)
+(check! "stop! keeps focus when stopping a different vm"
         (= :w1 @loom/focus) @loom/focus)
-(check! "cut! drops the cut entry"
-        (not (contains? @loom/warp :w2)) @loom/warp)
-(loom/cut! :w1)
-(check! "cut! clears focus when cutting the focused warp"
+(check! "stop! drops the cut entry"
+        (not (contains? @loom/vms :w2)) @loom/vms)
+(loom/stop! :w1)
+(check! "stop! clears focus when stopping the focused vm"
         (nil? @loom/focus) @loom/focus)
 
 ;; --- publish-vm! publishes only when the entry still exists ------------------
-(reset! loom/warp {})
-(swap! loom/warp assoc :w1 {:id :w1})
+(reset! loom/vms {})
+(swap! loom/vms assoc :w1 {:id :w1})
 (check! "publish-vm! publishes when entry present"
-        (= :the-vm (publish-vm! :w1 :the-vm)) (get-in @loom/warp [:w1]))
+        (= :the-vm (publish-vm! :w1 :the-vm)) (get-in @loom/vms [:w1]))
 (check! "publish-vm! set :vm"
-        (= :the-vm (get-in @loom/warp [:w1 :vm])) (get-in @loom/warp [:w1]))
-;; cut the entry, then publish must refuse (the shuttle unwinds and stops its VM)
-(loom/cut! :w1)
+        (= :the-vm (get-in @loom/vms [:w1 :vm])) (get-in @loom/vms [:w1]))
+;; stopped the entry, then publish must refuse (the task unwinds and stops its VM)
+(loom/stop! :w1)
 (check! "publish-vm! refuses after cut (entry gone)"
-        (nil? (publish-vm! :w1 :the-vm)) @loom/warp)
+        (nil? (publish-vm! :w1 :the-vm)) @loom/vms)
 (check! "publish-vm! did not re-add the entry"
-        (not (contains? @loom/warp :w1)) @loom/warp)
+        (not (contains? @loom/vms :w1)) @loom/vms)
 
-;; --- shutdown! empties warp + focus and returns :shutdown --------------------
-(reset! loom/warp {})
-(swap! loom/warp assoc :w1 {:id :w1 :state :running :vm nil :shuttle nil})
-(swap! loom/warp assoc :w2 {:id :w2 :state :booting :vm nil :shuttle nil})
+;; --- shutdown! empties vm + focus and returns :shutdown --------------------
+(reset! loom/vms {})
+(swap! loom/vms assoc :w1 {:id :w1 :state :running :vm nil :task nil})
+(swap! loom/vms assoc :w2 {:id :w2 :state :booting :vm nil :task nil})
 (reset! loom/focus :w1)
 (let [r (loom/shutdown!)]
   (check! "shutdown! returns :shutdown" (= :shutdown r) r)
-  (check! "shutdown! empties warp" (= {} @loom/warp) @loom/warp)
+  (check! "shutdown! empties vm" (= {} @loom/vms) @loom/vms)
   (check! "shutdown! clears focus" (nil? @loom/focus) @loom/focus))
 
-;; --- warp states are exactly the four legal keywords -------------------------
+;; --- vm states are exactly the four legal keywords -------------------------
 (doseq [s [:queued :booting :running :failed]]
-  (reset! loom/warp {})
-  (swap! loom/warp assoc :w1 {:id :w1 :state s})
-  (check! (str "warp accepts state " s) (= s (get-in @loom/warp [:w1 :state])) s))
+  (reset! loom/vms {})
+  (swap! loom/vms assoc :w1 {:id :w1 :state s})
+  (check! (str "vm accepts state " s) (= s (get-in @loom/vms [:w1 :state])) s))
 
 (println "vm lifecycle test: ALL PASS")

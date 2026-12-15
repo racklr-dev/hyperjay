@@ -1,6 +1,6 @@
-;; The saved-warp library — reusable boot recipes persisted across sessions.
+;; The saved-vm library — reusable boot recipes persisted across sessions.
 ;;
-;; Each saved warp is a named recipe that remembers how to rebuild a card. The
+;; Each saved vm is a named recipe that remembers how to rebuild a card. The
 ;; bench stores them as plain EDN in $XDG_CONFIG_HOME/hyperjay/library.edn
 ;; (default ~/.config/hyperjay/library.edn), so the sidebar's library survives
 ;; bench restarts. This namespace only owns the store: it starts nothing.
@@ -10,7 +10,7 @@
 ;; round-trip through EDN. cards/recipe->card rebuilds the full card. The shape
 ;; is a vector, newest first: [{:name "..." :recipe {...}} ...]. save! upserts
 ;; by :name; remove! drops by :name. Persistence is write-through, so a crash
-;; never loses a saved warp. The pre-recipe shape ({:name :card-id}) is migrated
+;; never loses a saved vm. The pre-recipe shape ({:name :card-id}) is migrated
 ;; on read.
 (ns jolt.hyperjay.library
   (:require [clojure.edn :as edn]
@@ -26,7 +26,7 @@
     (fs/path base "hyperjay" "library.edn")))
 
 (defn- read-library
-  "The saved warps as a vector, or [] when the file is missing or unreadable.
+  "The saved vms as a vector, or [] when the file is missing or unreadable.
   Migrates the old {:name :card-id} shape to {:name :recipe}."
   []
   (try
@@ -44,7 +44,7 @@
     (catch Exception _ [])))
 
 (defonce saved
-  "The saved warps: [{:name :recipe} ...], newest first."
+  "The saved vms: [{:name :recipe} ...], newest first."
   (r/atom (read-library)))
 
 (defn- persist! []
@@ -57,7 +57,7 @@
     (fs/move tmp p {:replace-existing true :atomic-move true})))
 
 (defn save!
-  "Save (or re-save) a warp recipe under `name`. Upserts by name, moves it to
+  "Save (or re-save) a vm recipe under `name`. Upserts by name, moves it to
   the front, then writes the library to disk."
   [name recipe]
   (let [n (str name)]
@@ -67,7 +67,7 @@
       (persist!))))
 
 (defn remove!
-  "Drop a saved warp by name, then write the library to disk."
+  "Drop a saved vm by name, then write the library to disk."
   [name]
   (let [n (str name)]
     (swap! saved (fn [xs] (into [] (remove #(= n (:name %)) xs))))

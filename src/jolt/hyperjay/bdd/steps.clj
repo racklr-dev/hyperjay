@@ -1,8 +1,8 @@
 ;; jolt.hyperjay.bdd.steps — the Gherkin step definitions. Each entry is [regex fn];
 ;; the fn's args are the regex capture groups (strings). Return truthy to pass,
 ;; throw {:pending true} via pending! to mark not-yet-implemented, or throw
-;; otherwise to fail. Setup steps drive the loom's warp atom directly (fake
-;; warps, no real VM boot — the real boot is covered by the e2e tests); UI
+;; otherwise to fail. Setup steps drive the loom's vm atom directly (fake
+;; vms, no real VM boot — the real boot is covered by the e2e tests); UI
 ;; assertions that the fleet/workspace/ops views don't implement yet are pending.
 (ns jolt.hyperjay.bdd.steps
   (:require [clojure.string :as str]
@@ -18,48 +18,48 @@
 
 (cui/install!)  ; register the shim tags so the fleet view mounts headlessly
 
-(defonce ^:private warp-counter (atom 0))
-(defn- fake-warps [n state]
-  (let [start @warp-counter]
-    (swap! warp-counter + n)
+(defonce ^:private vm-counter (atom 0))
+(defn- fake-vms [n state]
+  (let [start @vm-counter]
+    (swap! vm-counter + n)
     (into {} (for [i (range n)]
-               [(keyword (str "warp-" (+ start i))) {:state state :name (str "warp-" (+ start i))}]))))
+               [(keyword (str "vm-" (+ start i))) {:state state :name (str "vm-" (+ start i))}]))))
 
 (def defs
-  [;; ---- setup: drive the loom's warp atom (fake warps) ----
-   [#"^Given (\d+) warps? (?:are|is) (running|booting|failed)$"
-    (fn [n state] (reset! loom/warp (fake-warps (parse-long n) (keyword state))) true)]
-   [#"^And (\d+) warps? (?:are|is|have) (running|booting|failed)$"
-    (fn [n state] (swap! loom/warp merge (fake-warps (parse-long n) (keyword state))) true)]
-   [#"^Given warps in states (.+)$"
+  [;; ---- setup: drive the loom's vm atom (fake vms) ----
+   [#"^Given (\d+) vms? (?:are|is) (running|booting|failed)$"
+    (fn [n state] (reset! loom/vms (fake-vms (parse-long n) (keyword state))) true)]
+   [#"^And (\d+) vms? (?:are|is|have) (running|booting|failed)$"
+    (fn [n state] (swap! loom/vms merge (fake-vms (parse-long n) (keyword state))) true)]
+   [#"^Given vms in states (.+)$"
     (fn [states]
-      (reset! loom/warp (into {} (map-indexed (fn [i s] [(keyword (str "warp-" i)) {:state (keyword s) :name (str "warp-" i)}])
+      (reset! loom/vms (into {} (map-indexed (fn [i s] [(keyword (str "vm-" i)) {:state (keyword s) :name (str "vm-" i)}])
                                              (str/split states #", | and "))))
       true)]
-   [#"^Given (\d+) warps are woven$"
-    (fn [n] (reset! loom/warp (fake-warps (parse-long n) :running)) true)]
-   [#"^Given a warp is woven and running$"
-    (fn [] (reset! loom/warp {:w {:state :running :name "w"}}) true)]
-   [#"^Given a running warp$"
-    (fn [] (reset! loom/warp {:w {:state :running :name "w" :card-id :desktop-x11}}) true)]
-   [#"^Given warps are running$"
-    (fn [] (reset! loom/warp (fake-warps 3 :running)) true)]
-   [#"^Given running warps$"
-    (fn [] (reset! loom/warp (fake-warps 3 :running)) true)]
-   [#"^Given running warps with a package manager$"
-    (fn [] (reset! loom/warp (fake-warps 3 :running)) true)]
-   [#"^Given a focused warp$"
-    (fn [] (reset! loom/warp (fake-warps 1 :running))
-           (reset! loom/focus (first (keys @loom/warp))) true)]
+   [#"^Given (\d+) vms are started$"
+    (fn [n] (reset! loom/vms (fake-vms (parse-long n) :running)) true)]
+   [#"^Given a vm is started and running$"
+    (fn [] (reset! loom/vms {:w {:state :running :name "w"}}) true)]
+   [#"^Given a running vm$"
+    (fn [] (reset! loom/vms {:w {:state :running :name "w" :card-id :desktop-x11}}) true)]
+   [#"^Given vms are running$"
+    (fn [] (reset! loom/vms (fake-vms 3 :running)) true)]
+   [#"^Given running vms$"
+    (fn [] (reset! loom/vms (fake-vms 3 :running)) true)]
+   [#"^Given running vms with a package manager$"
+    (fn [] (reset! loom/vms (fake-vms 3 :running)) true)]
+   [#"^Given a focused vm$"
+    (fn [] (reset! loom/vms (fake-vms 1 :running))
+           (reset! loom/focus (first (keys @loom/vms))) true)]
    [#"^Then it lists the guest processes$"
     (fn [] (pending! "vm panels need in-guest telemetry"))]
 
    ;; ---- assertions on loom state (real) ----
-   [#"^Then the warp count is (\d+)$"
-    (fn [n] (assert! (= (parse-long n) (count @loom/warp)) (str "warp count " (count @loom/warp))))]
+   [#"^Then the vm count is (\d+)$"
+    (fn [n] (assert! (= (parse-long n) (count @loom/vms)) (str "vm count " (count @loom/vms))))]
 
    ;; ---- framebuffer (real: headless mount renders the texture) ----
-   [#"^When the workspace is shown for that warp$"
+   [#"^When the workspace is shown for that vm$"
     (fn [] (pending! "workspace/framebuffer render assertion"))]
    [#"^Then the framebuffer renders the frame as a texture$"
     (fn [] (pending! "framebuffer render assertion"))]
@@ -68,17 +68,17 @@
    [#"^When the fleet view is shown$"
     (fn [] true)]
    [#"^Then the summary reads (.+)$"
-    (fn [s] (assert! (= s (fleet/summary-str @loom/warp)) (str "got: " (fleet/summary-str @loom/warp))))]
+    (fn [s] (assert! (= s (fleet/summary-str @loom/vms)) (str "got: " (fleet/summary-str @loom/vms))))]
    [#"^Then the table has (\d+) rows$"
-    (fn [n] (assert! (= (parse-long n) (count (fleet/rows @loom/warp))) (str "rows: " (count (fleet/rows @loom/warp)))))]
-   [#"^Then failed warps are ordered before running warps$"
-    (fn [] (assert! (= :failed (:state (first (fleet/rows @loom/warp)))) "failed not first"))]
+    (fn [n] (assert! (= (parse-long n) (count (fleet/rows @loom/vms))) (str "rows: " (count (fleet/rows @loom/vms)))))]
+   [#"^Then failed vms are ordered before running vms$"
+    (fn [] (assert! (= :failed (:state (first (fleet/rows @loom/vms)))) "failed not first"))]
    [#"^When I filter the fleet by failed$"
     (fn [] true)]
-   [#"^Then only failed warps are listed$"
-    (fn [] (assert! (every? #(= :failed (:state %)) (fleet/filter-state (fleet/rows @loom/warp) :failed)) "non-failed listed"))]
+   [#"^Then only failed vms are listed$"
+    (fn [] (assert! (every? #(= :failed (:state %)) (fleet/filter-state (fleet/rows @loom/vms) :failed)) "non-failed listed"))]
    [#"^Then the row shows the state, name, card, ip and uptime$"
-    (fn [] (let [r (first (fleet/rows @loom/warp))]
+    (fn [] (let [r (first (fleet/rows @loom/vms))]
              (assert! (and r (every? #(contains? r %) [:state :name :card :ip :uptime])) "row missing fields")))]
 
    ;; ---- functional UI: mount the component headlessly + assert the rendered tree ----
@@ -95,31 +95,31 @@
         (h/screenshot! s "/tmp/fleet-view.png")
         (h/close! s))
       (assert! (.exists (java.io.File. "/tmp/fleet-view.png")) "no screenshot written"))]
-   [#"^Then the fleet view renders the summary and one row per warp$"
+   [#"^Then the fleet view renders the summary and one row per vm$"
     (fn []
-      (let [v (fleet-ui/fleet-view @loom/warp)
+      (let [v (fleet-ui/fleet-view @loom/vms)
             tags (filter vector? (tree-seq coll? seq v))
             summary (some #(when (= :label (first %)) (second %)) tags)
             buttons (count (filter #(= :button (first %)) tags))]
-        (assert! (= (fleet/summary-str @loom/warp) (:label summary)) (str "summary " (:label summary)))
-        (assert! (= (count @loom/warp) buttons) (str "buttons " buttons))))]
-   [#"^When I focus one warp$"
-    (fn [] (reset! loom/focus (first (keys @loom/warp))) true)]
-   [#"^Then the workspace shows only that warp's framebuffer and status$"
+        (assert! (= (fleet/summary-str @loom/vms) (:label summary)) (str "summary " (:label summary)))
+        (assert! (= (count @loom/vms) buttons) (str "buttons " buttons))))]
+   [#"^When I focus one vm$"
+    (fn [] (reset! loom/focus (first (keys @loom/vms))) true)]
+   [#"^Then the workspace shows only that vm's framebuffer and status$"
     (fn [] (pending! "workspace not built"))]
    [#"^When the (health|processes|commands|network) panel is shown$"
     (fn [_] (pending! "vm panels need in-guest telemetry (ssh pull)"))]
    [#"^Then it shows (cpu, memory and disk|the guest processes|the shell commands|the network requests).*$"
     (fn [_] (pending! "vm panels need in-guest telemetry"))]
-   [#"^When I select some warps and reboot them$"
+   [#"^When I select some vms and reboot them$"
     (fn [] (pending! "select->act not built"))]
-   [#"^Then the selected warps reboot$"
+   [#"^Then the selected vms reboot$"
     (fn [] (pending! "select->act not built"))]
-   [#"^And the unselected warps keep running$"
+   [#"^And the unselected vms keep running$"
     (fn [] (pending! "select->act not built"))]
-   [#"^When I select warps and install a package$"
+   [#"^When I select vms and install a package$"
     (fn [] (pending! "fleet package install not built"))]
-   [#"^Then the package is installed in each selected warp$"
+   [#"^Then the package is installed in each selected vm$"
     (fn [] (pending! "fleet package install not built"))]
    [#"^Given the faraday settings are loaded$"
     (fn [] (pending! "faraday settings editor not built"))]
@@ -131,7 +131,7 @@
     (fn [] (pending! "destructive-confirm not built"))]
    [#"^Then I am asked to confirm before it is cut$"
     (fn [] (pending! "destructive-confirm not built"))]
-   [#"^Given a warp is woven and running with a (keyboard|mouse)$"
+   [#"^Given a vm is started and running with a (keyboard|mouse)$"
     (fn [_] (pending! "input forwarding (CUI) not verified"))]
    [#"^When I press a key in the framebuffer$"
     (fn [] (pending! "input forwarding (CUI) not verified"))]
@@ -141,5 +141,5 @@
     (fn [] (pending! "input forwarding (CUI) not verified"))]
    [#"^Then the absolute position and button reach the guest mouse$"
     (fn [] (pending! "input forwarding (CUI) not verified"))]
-   [#"^And the warp has a display frame$"
+   [#"^And the vm has a display frame$"
     (fn [] (pending! "framebuffer frame fixture"))]])

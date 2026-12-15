@@ -1,6 +1,6 @@
 ;; jolt.hyperjay.discover — find the running jolt-microvm VMs on this host
-;; (the runners faraday or anyone else spawned) and shape them as warp entries,
-;; so the fleet view shows them alongside hyperjay's own woven warps.
+;; (the runners faraday or anyone else spawned) and shape them as vm entries,
+;; so the fleet view shows them alongside hyperjay's own started vms.
 (ns jolt.hyperjay.discover
   (:require [clojure.string :as str]
             [clojure.java.io :as io]
@@ -32,7 +32,7 @@
         (ip-from-lease-line (first (str/split-lines (slurp lease))))))))
 
 (defn discover
-  "A warp map (id -> entry) of the running jolt.microvm runners on this host."
+  "A vm map (id -> entry) of the running jolt.microvm runners on this host."
   []
   (let [ps (sh-str "ps" "-eo" "args=")]
     (into {}

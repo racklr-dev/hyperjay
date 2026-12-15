@@ -1,4 +1,4 @@
-;; TDD for the saved-warp library (catalogue section 4.5): upsert + newest-first,
+;; TDD for the saved-vm library (catalogue section 4.5): upsert + newest-first,
 ;; blank-name no-op, remove, legacy-shape migration, corrupt/missing -> [], and
 ;; the atomic write (no .tmp left behind). No GTK, no VM boot.
 ;;

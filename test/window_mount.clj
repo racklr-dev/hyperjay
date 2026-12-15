@@ -1,12 +1,12 @@
-;; Xvfb mount proof for M4.4: a running display warp opens a REAL top-level
-;; GtkWindow whose sole child is a :gl-area wired to that warp; the GL canvas
+;; Xvfb mount proof for M4.4: a running display vm opens a REAL top-level
+;; GtkWindow whose sole child is a :gl-area wired to that vm; the GL canvas
 ;; realizes (context + shaders build), and close! destroys the window. Run under
 ;; xvfb-run:
 ;;
 ;;   cd /home/jm/projects/jolt/hyperjay
 ;;   xvfb-run -a jolt run test/window_mount.clj
 ;;
-;; Hermetic: seeds loom/warp with a fake running display entry (no VM boot) and
+;; Hermetic: seeds loom/vms with a fake running display entry (no VM boot) and
 ;; drives the loop with g_timeout_add callbacks fired from the :activate handler,
 ;; the same idiom as modal_mount.clj. Exits non-zero on failure.
 (ns hyperjay.window-mount
@@ -19,7 +19,7 @@
             [jolt.hyperjay.display :as display]
             [jolt.hyperjay.display-window :as dw]))
 
-(def fake-id :warp-fake)
+(def fake-id :vm-fake)
 (def result (atom :pending))
 
 (defn- quitter [app-obj]
@@ -37,12 +37,12 @@
                        (g/gtk-window-set-default-size win 640 480)
                        (ui/mount win :window [:box])   ; a trivial main window
                        (g/gtk-window-present win)
-                       ;; Phase 1: seed a running display warp and open its window.
+                       ;; Phase 1: seed a running display vm and open its window.
                        (g/g-timeout-add 300
                                         (w/retain-callable!
                                           (ffi/foreign-callable
                                             (fn [_]
-                                              (reset! loom/warp
+                                              (reset! loom/vms
                                                       {fake-id {:id fake-id
                                                                 :name "fake-desktop"
                                                                 :state :running

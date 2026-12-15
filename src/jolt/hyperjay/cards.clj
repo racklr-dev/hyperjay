@@ -1,15 +1,15 @@
 ;; The jacquard cards.
 ;;
 ;; Each card is a punched recipe — data, not code — that describes what the
-;; loom should weave. The warp threads are the long-lived microVMs; the weft
-;; is the shuttle of status and log events that passes through them. This
+;; loom should start. The vm threads are the long-lived microVMs; the weft
+;; is the weft of status and log events that passes through them. This
 ;; namespace only holds the card catalogue: it starts nothing. The ./cards
-;; scripts are just headless CLIs that weave one card and wait.
+;; scripts are just headless CLIs that start one card and wait.
 ;;
 ;; A card is a profile plus an image. The profile decides WHAT runs once the
 ;; VM is up (the apk package set, the display/keyboard wiring, and the :finish
-;; fn); the image decides WHAT boots. The static rack weaves each profile on
-;; the default image; the registry wizard weaves any profile on any docker
+;; fn); the image decides WHAT boots. The static rack starts each profile on
+;; the default image; the registry wizard starts any profile on any docker
 ;; image:tag (jolt-microvm pulls any OCI reference).
 ;;
 ;; This is the whole boot config hyperjay owns: each card's :opts is handed
@@ -33,25 +33,25 @@
   fn that turns a booted VM into a live thread."
   {:desktop-x11
    {:name "X11 desktop"
-    :warp "Alpine X11 (Xorg modesetting + openbox + xterm) on the virtio-gpu scanout"
+    :desc "Alpine X11 (Xorg modesetting + openbox + xterm) on the virtio-gpu scanout"
     :packages (desktop/profile :x11)
     :opts {:memory-mib 1024 :cpus 2 :display true :keyboard true :mouse true}
     :finish desktop/start-x11!}
 
    :desktop-wayland
    {:name "Wayland desktop"
-    :warp "Alpine Wayland (sway + wlroots DRM backend + foot) on the virtio-gpu scanout"
+    :desc "Alpine Wayland (sway + wlroots DRM backend + foot) on the virtio-gpu scanout"
     :packages (desktop/profile :wayland)
     :opts {:memory-mib 1024 :cpus 2 :display true :keyboard true :mouse true}
     :finish desktop/start-wayland!}
 
    ;; Note: vm/x11-exec blocks until the app closes, so run it on a background
-   ;; future and return nil immediately — the warp must read :running while the
+   ;; future and return nil immediately — the vms must read :running while the
    ;; app is on screen, not :booting. No :display frame (ssh -X to the host,
    ;; not the virtio-gpu scanout).
    :single-app
    {:name "Single X11 app"
-    :warp "One xterm from the sandbox onto the host display over ssh -X"
+    :desc "One xterm from the sandbox onto the host display over ssh -X"
     :packages ["xterm" "xauth" "font-noto" "font-misc-misc"]
     :opts {:memory-mib 512 :x11? true}
     :finish (fn [v] (future (vm/x11-exec v "xterm")) nil)}})
@@ -59,7 +59,7 @@
 (defn make-card
   "Build a card from a profile id and an image reference. The profile decides
   what runs (packages + finish); the image decides what boots. The card's
-  :recipe is the serializable part — profile id + image — so a saved warp can
+  :recipe is the serializable part — profile id + image — so a saved vm can
   rebuild the same card."
   ([profile-id] (make-card profile-id default-image))
   ([profile-id image]
@@ -69,7 +69,7 @@
                                           :known (keys profiles)})))
      {:id profile-id
       :name (str (:name p) (when (not= image default-image) (str " · " image)))
-      :warp (str image " — " (:warp p))
+      :desc (str image " — " (:desc p))
       :recipe {:card-id profile-id :image image}
       :opts (merge {:image image :packages (:packages p)} (:opts p))
       :finish (:finish p)})))

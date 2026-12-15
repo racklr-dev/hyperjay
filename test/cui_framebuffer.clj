@@ -1,5 +1,5 @@
 ;; Headless: the CUI framebuffer renders a frame — write a solid-color JFRA
-;; frame, set up a fake running warp, mount the bench, screenshot. Proves the
+;; frame, set up a fake running vm, mount the bench, screenshot. Proves the
 ;; cui_image_create/ex/destroy texture path end to end.
 ;;
 ;;   jolt run test/cui_framebuffer.clj
@@ -29,8 +29,8 @@
   (solid-frame 255 0 0)
   (into-array java.nio.file.OpenOption []))
 
-;; fake running warp with a display path
-(reset! loom/warp {:test {:state :running :name "test-warp"
+;; fake running vm with a display path
+(reset! loom/vms {:test {:state :running :name "test-vm"
                           :display {:display-path "/tmp/frame.raw" :width 64 :height 64}
                           :card-id :desktop-x11}})
 (reset! loom/focus :test)
