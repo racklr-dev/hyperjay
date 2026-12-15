@@ -1,6 +1,6 @@
 ;; hyperjay — the loom.
 ;;
-;; Weave jacquard cards into a warp of jolt-microVMs and work the circuit box
+;; Weave jacquard cards into a vm of jolt-microVMs and work the circuit box
 ;; from a GTK4 bench. jolt from top to bottom: glimmer-gtk draws, jolt-microvm
 ;; runs, libkrun hosts — native Clojure on Chez Scheme, no JVM.
 ;;
@@ -9,10 +9,10 @@
 ;;   cards.clj         what you can boot              (the card catalogue)
 ;;   vm.clj            how it boots and gets cut down (the loom)
 ;;   ui.clj            what you see                   (the bench)
-;;   display.clj       the GL canvas, one per warp    (PPM -> texture -> quad)
-;;   display-window.clj one top-level window per warp (lifecycle follows the warp)
+;;   display.clj       the GL canvas, one per vm    (PPM -> texture -> quad)
+;;   display-window.clj one top-level window per vm (lifecycle follows the vm)
 ;;   wizard.clj        guided creation from a registry tag list
-;;   library.clj       saved-warp persistence
+;;   library.clj       saved-vm persistence
 ;;   gtkx.clj          small GTK4 extras              (selectable text + clipboard)
 ;;
 ;; Links:
@@ -35,10 +35,10 @@
   (host/agent-threads-daemon!)
   (surface-gtk/install!)  ; GTK backend (also registers :selectable-label/:primary-button)
   (surface/silence!)      ; before GTK initialises
-  (surface/ensure-syncing!)  ; display windows follow the warp map
+  (surface/ensure-syncing!)  ; display windows follow the vm map
   (try
     ;; ui/run blocks until the bench window closes under `jolt run`, then
-    ;; returns; shutdown! then cuts every warp thread (live microVMs).
+    ;; returns; shutdown! then cuts every vm thread (live microVMs).
     ;; Under an nREPL dev session ui/run hops to the main thread and returns
     ;; immediately — close the bench there with (jolt.hyperjay.vm/shutdown!).
     (ui/run bench/bench

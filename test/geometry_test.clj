@@ -75,7 +75,7 @@
             (and (<= 0 fx 639) (<= 0 fy 479)) [fx fy])))
 
 ;; --- canvas-handlers wires the GL-area handlers (buttons ride ensure-mouse!) -
-(let [h (d/canvas-handlers :warp-fake)]
+(let [h (d/canvas-handlers :vm-fake)]
   (check! "canvas-handlers wires :on-resize" (fn? (:on-resize h)) (:on-resize h))
   (check! "canvas-handlers wires :on-render" (fn? (:on-render h)) nil)
   (check! "canvas-handlers wires :on-motion" (fn? (:on-motion h)) nil)

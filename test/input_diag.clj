@@ -13,19 +13,19 @@
     (catch Exception e
       (println "(failed:" (or (ex-message e) (str e)) ")"))))
 
-(let [id (loom/weave! :desktop-x11)]
+(let [id (loom/start! :desktop-x11)]
   (println "weaving :desktop-x11 ...")
   (loop [n 0]
-    (let [s (get-in @loom/warp [id :state])]
+    (let [s (get-in @loom/vms [id :state])]
       (if (and (< n 600) (not (#{:running :failed} s)))
         (do (Thread/sleep 500) (recur (inc n)))
         (do
           (println "state:" s)
           (when (= :running s)
-            (let [v (get-in @loom/warp [id :vm])]
+            (let [v (get-in @loom/vms [id :vm])]
               (dump! v "pkgs" "apk info -e xf86-input-libinput libinput eudev")
               (dump! v "/sys mounted?" "mount | grep -E ' /sys | /dev ' ")
               (dump! v "udevd running?" "ps aux | grep -E 'udevd|udev' | grep -v grep")
               (dump! v "udev sees event0" "udevadm info --query=all --name=/dev/input/event0")
               (dump! v "Xorg log: adding devices" "grep -iE 'Adding input device|config/udev|libinput|evdev|no input' /tmp/Xorg.0.log")))
-          (loom/cut! id))))))
+          (loom/stop! id))))))

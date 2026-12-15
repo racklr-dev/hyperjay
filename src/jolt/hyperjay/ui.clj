@@ -1,11 +1,11 @@
 ;; The bench — hyperjay's face, reshaped as a UTM-like three-pane product.
 ;;
-;;   sidebar   — running warps (select to focus), the saved-warp library, and
-;;               the card rack for weaving new threads
+;;   sidebar   — running vms (select to focus), the saved-vm library, and
+;;               the card rack for starting new threads
 ;;   content   — the focused thread's framebuffer, drawn natively in a GL canvas
 ;;   inspector — the focused thread's details and the actions you can take on it
 ;;
-;; One reactive atom, loom/focus, selects which warp the content and inspector
+;; One reactive atom, loom/focus, selects which vm the content and inspector
 ;; show; keyboard input routes to it too. Drawn by glimmer-gtk; the GL canvas is
 ;; glimmer-gl's :gl-area; reactive atoms are glimmer's.
 (ns jolt.hyperjay.ui
@@ -25,48 +25,48 @@
     "#8e939d"))
 
 ;; --- sidebar -----------------------------------------------------------------
-(defn- warp-row
-  "One running warp in the sidebar. Click to focus it."
+(defn- vm-row
+  "One running vm in the sidebar. Click to focus it."
   [[id e]]
   (let [focused? (= id @loom/focus)]
     [:button {:label (str (if focused? "▸ " "  ") (:name e) " — " (name (:state e)))
               :hexpand true :halign :fill
-              :tooltip (:warp (:card e))
+              :tooltip (:desc (:card e))
               :on-click #(reset! loom/focus id)}]))
 
 (defn- library-row
-  "One saved warp in the library: weave it, or forget it."
+  "One saved vm in the library: start it, or forget it."
   [{:keys [name recipe]}]
   [:hbox {:spacing 4}
    [:button {:label name
              :hexpand true :halign :fill
-             :tooltip (str "weave " recipe)
-             :on-click #(let [id (loom/weave-card! (cards/recipe->card recipe))]
+             :tooltip (str "start " recipe)
+             :on-click #(let [id (loom/start-card! (cards/recipe->card recipe))]
                           (reset! loom/focus id))}]
    [:button {:label "✕"
-             :tooltip "forget this saved warp"
+             :tooltip "forget this saved vm"
              :on-click #(lib/remove! name)}]])
 
 (defn- new-card-button
-  "One card from the rack: weaving it starts a fresh warp and focuses it."
+  "One card from the rack: starting it starts a fresh vm and focuses it."
   [id]
   (let [c (cards/card-by-id id)]
     [:button {:label (str "+ " (:name c))
               :hexpand true :halign :fill
-              :tooltip (:warp c)
-              :on-click #(let [warp-id (loom/weave! id)]
-                           (reset! loom/focus warp-id))}]))
+              :tooltip (:desc c)
+              :on-click #(let [vm-id (loom/start! id)]
+                           (reset! loom/focus vm-id))}]))
 
 (defn sidebar
-  "The left pane: running warps, saved warps, and the card rack."
+  "The left pane: running vms, saved vms, and the card rack."
   []
   [:vbox {:spacing 8 :margin 8 :width-request 250}
    [:frame {:label "Running"}
     [:scrolled {:vexpand true}
      [:vbox {:spacing 2 :margin 4}
-      (if (seq @loom/warp)
-        (for [[id e] @loom/warp]
-          [warp-row [id e]])
+      (if (seq @loom/vms)
+        (for [[id e] @loom/vms]
+          [vm-row [id e]])
         [:label {:markup [:i "Nothing running yet."] :wrap true :xalign 0.0}])]]]
    [:frame {:label "Library"}
     [:scrolled {:vexpand true}
@@ -74,7 +74,7 @@
       (if (seq @lib/saved)
         (for [w @lib/saved]
           [library-row w])
-        [:label {:markup [:i "No saved warps — focus one and Save."] :wrap true :xalign 0.0}])]]]
+        [:label {:markup [:i "No saved vms — focus one and Save."] :wrap true :xalign 0.0}])]]]
    [:frame {:label "New"}
     [:vbox {:spacing 2 :margin 4}
      (for [id (cards/card-ids)]
@@ -92,16 +92,16 @@
           :valign :center :halign :center}
    [:label {:markup [:span {:foreground "#8e939d"}
                      (cond
-                       (empty? @loom/warp)
+                       (empty? @loom/vms)
                        "Weave a card from the sidebar to begin."
 
                        (nil? @loom/focus)
-                       "Select a running warp to see its display."
+                       "Select a running vm to see its display."
 
-                       (= :booting (:state (get @loom/warp @loom/focus)))
+                       (= :booting (:state (get @loom/vms @loom/focus)))
                        "Booting the desktop…"
 
-                       (= :failed (:state (get @loom/warp @loom/focus)))
+                       (= :failed (:state (get @loom/vms @loom/focus)))
                        "Boot failed — details in the inspector."
 
                        :else
@@ -113,7 +113,7 @@
   or guidance when there is nothing to show."
   []
   (let [sel @loom/focus
-        entry (get @loom/warp sel)]
+        entry (get @loom/vms sel)]
     [:frame {:label "Display" :hexpand true :vexpand true}
      (if (and sel entry (= :running (:state entry)) (:display entry))
        (or (surface/framebuffer sel entry) [empty-content])
@@ -124,8 +124,8 @@
 
 ;; Snapshot state. snap-version is a counter the snapshots section derefs so it
 ;; re-renders (and re-lists the directory) after a snapshot action; snap-msg is
-;; a [warp-id message] pair, scoped so a stale message never shows under another
-;; warp. Snapshot saves/deletes copy whole rootfs trees, so they run on a future
+;; a [vm-id message] pair, scoped so a stale message never shows under another
+;; vm. Snapshot saves/deletes copy whole rootfs trees, so they run on a future
 ;; off the GTK main thread; glimmer-gtk marshals the resulting ratom writes back
 ;; onto the main loop.
 (defonce snap-name (r/atom ""))
@@ -141,13 +141,13 @@
    (when (= :running state)
      [:button {:label "Refresh desktop" :hexpand true :on-click #(loom/refresh! id)}])
    (when (= :running state)
-     [:button {:label "Cut" :hexpand true :on-click #(loom/cut! id)}])
+     [:button {:label "Cut" :hexpand true :on-click #(loom/stop! id)}])
    (when (= :failed state)
-     [:button {:label "Re-weave" :hexpand true
-               :on-click #(let [nid (loom/weave-card! card)]
+     [:button {:label "Re-start" :hexpand true
+               :on-click #(let [nid (loom/start-card! card)]
                             (reset! loom/focus nid))}])
    (when (= :failed state)
-     [:button {:label "Discard" :hexpand true :on-click #(loom/cut! id)}])])
+     [:button {:label "Discard" :hexpand true :on-click #(loom/stop! id)}])])
 
 (defn- save-form [{:keys [name recipe]}]
   [:vbox {:spacing 4}
@@ -171,7 +171,7 @@
        (when (and @snap-msg (= id (first @snap-msg)))
          [:selectable-label {:label (second @snap-msg) :wrap true}])
        [:button {:label "Stamp now" :hexpand true
-                 :tooltip "save a timestamped snapshot of this warp"
+                 :tooltip "save a timestamped snapshot of this vm"
                  :on-click #(future
                               (try
                                 (let [n (loom/stamp! id)]
@@ -183,7 +183,7 @@
         [:entry {:placeholder "snapshot name" :text @snap-name :hexpand true
                  :on-change #(reset! snap-name %)}]
         [:button {:label "Save"
-                  :tooltip "save a named snapshot of this warp"
+                  :tooltip "save a named snapshot of this vm"
                   :on-click #(future
                                (try
                                  (let [n (loom/snapshot! id @snap-name)]
@@ -198,7 +198,7 @@
             [:hbox {:spacing 4}
              [:label {:label s :hexpand true :xalign 0.0}]
              [:button {:label "Restore"
-                       :tooltip (str "restore " s " — stops and re-boots this warp")
+                       :tooltip (str "restore " s " — stops and re-boots this vm")
                        :on-click #(try
                                     (loom/restore-snapshot! id s)
                                     (catch Exception e
@@ -228,11 +228,11 @@
                                        (when-let [n (get act :mouse)] (str " · " n " events")))}]])))
 
 (defn inspector
-  "The right pane: the focused warp's details and actions."
+  "The right pane: the focused vm's details and actions."
   []
   [:frame {:label "Inspector"}
    [:vbox {:spacing 4 :margin 6 :width-request 270}
-    (if-let [entry (get @loom/warp @loom/focus)]
+    (if-let [entry (get @loom/vms @loom/focus)]
       [:vbox {:spacing 4}
        [:label {:markup [:b (:name entry)] :wrap true}]
        [:selectable-label {:label (str "state:  " (name (:state entry)))}]
@@ -249,24 +249,24 @@
        [:separator]
        [save-form entry]
        [snapshots-section entry]]
-      [:label {:markup [:i "Select a warp from the sidebar."] :wrap true :xalign 0.5}])]])
+      [:label {:markup [:i "Select a vm from the sidebar."] :wrap true :xalign 0.5}])]])
 
 ;; --- the bench ---------------------------------------------------------------
-(defn- weave-section
-  "The card rack: weave a card into a new warp (and focus it), or open the
+(defn- start-section
+  "The card rack: start a card into a new vm (and focus it), or open the
   registry wizard."
   []
   [:vbox {:spacing 4}
    [:label {:markup [:b "Weave"]}]
    (for [id (cards/card-ids)]
      [:button {:label (str "+ " (:name (cards/card-by-id id)))
-               :on-click #(let [w (loom/weave! id)] (reset! loom/focus w))}])
+               :on-click #(let [w (loom/start! id)] (reset! loom/focus w))}])
    [:button {:label "+ New from registry\u2026"
              :on-click #(wizard/open-modal!)}]])
 
 (defn bench
   "The bench, fleet-first: the fleet list when nothing is focused; the focused
-  warp's workspace (framebuffer + inspector) when one is."
+  vm's workspace (framebuffer + inspector) when one is."
   []
   (if @loom/focus
     [:vbox {:spacing 8 :margin 8}
@@ -276,4 +276,4 @@
       [inspector]]]
     [:vbox {:spacing 8 :margin 8}
      [fleet-ui/fleet-view]
-     [weave-section]]))
+     [start-section]]))

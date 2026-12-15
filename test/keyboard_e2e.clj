@@ -21,10 +21,10 @@
 
 (defn poll-state [id]
   (loop [n 0]
-    (let [s (get-in @loom/warp [id :state])]
+    (let [s (get-in @loom/vms [id :state])]
       (if (and (< n 240) (not (#{:running :failed} s)))
         (do (Thread/sleep 500) (recur (inc n)))
-        (get @loom/warp id)))))
+        (get @loom/vms id)))))
 
 (defn check! [label ok detail]
   (println (str (if ok "PASS " "FAIL ") label (when detail (str "  " detail))))
@@ -32,7 +32,7 @@
   (when-not ok (throw (ex-info (str "check failed: " label) {}))))
 
 (defn exec [id cmd & {:keys [root?] :or {root? false}}]
-  (vm/exec (get-in @loom/warp [id :vm]) cmd :root? root?))
+  (vm/exec (get-in @loom/vms [id :vm]) cmd :root? root?))
 
 (defn parse-events
   "Decode od -tu1 bytes into Linux input_event maps. struct input_event is
@@ -54,7 +54,7 @@
             :recipe {:card-id :kbd-e2e :image "alpine:3.20"}
             :opts {:image "alpine:3.20" :memory-mib 512 :cpus 1 :keyboard true}
             :finish nil}
-      id (loom/weave-card! card)]
+      id (loom/start-card! card)]
   (println (str "weaving " id " ..."))
   (try
     (let [e (poll-state id)]
@@ -72,10 +72,10 @@
     (Thread/sleep 800)
 
     ;; host-side injection: A press, A release, S press, S release
-    (check! "send-key A press wired" (vm/send-key! (get-in @loom/warp [id :vm]) key-a true) nil)
-    (check! "send-key A release wired" (vm/send-key! (get-in @loom/warp [id :vm]) key-a false) nil)
-    (check! "send-key S press wired" (vm/send-key! (get-in @loom/warp [id :vm]) key-s true) nil)
-    (check! "send-key S release wired" (vm/send-key! (get-in @loom/warp [id :vm]) key-s false) nil)
+    (check! "send-key A press wired" (vm/send-key! (get-in @loom/vms [id :vm]) key-a true) nil)
+    (check! "send-key A release wired" (vm/send-key! (get-in @loom/vms [id :vm]) key-a false) nil)
+    (check! "send-key S press wired" (vm/send-key! (get-in @loom/vms [id :vm]) key-s true) nil)
+    (check! "send-key S release wired" (vm/send-key! (get-in @loom/vms [id :vm]) key-s false) nil)
 
     (Thread/sleep 2000)
     (let [r (exec id "od -An -tu1 -v /tmp/ev.bin" :root? true)
@@ -95,4 +95,4 @@
         (check! "ev8 EV_SYN"        {:type 0 :code 0 :value 0} (nth evs 7))))
     (println "keyboard e2e: ALL PASS")
     (finally
-      (try (loom/cut! id) (catch Exception _)))))
+      (try (loom/stop! id) (catch Exception _)))))

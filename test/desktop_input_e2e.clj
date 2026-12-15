@@ -14,10 +14,10 @@
 
 (defn poll-state [id]
   (loop [n 0]
-    (let [s (get-in @loom/warp [id :state])]
+    (let [s (get-in @loom/vms [id :state])]
       (if (and (< n 600) (not (#{:running :failed} s)))
         (do (Thread/sleep 500) (recur (inc n)))
-        (get @loom/warp id)))))
+        (get @loom/vms id)))))
 
 (defn check! [label ok detail]
   (println (str (if ok "PASS " "FAIL ") label (when detail (str "  " detail))))
@@ -25,10 +25,10 @@
   (when-not ok (throw (ex-info (str "check failed: " label) {}))))
 
 (defn exec [id cmd & {:keys [root?] :or {root? false}}]
-  (vm/exec (get-in @loom/warp [id :vm]) cmd :root? root?))
+  (vm/exec (get-in @loom/vms [id :vm]) cmd :root? root?))
 
 (let [card (cards/make-card :desktop-x11)
-      id (loom/weave-card! card)]
+      id (loom/start-card! card)]
   (println (str "weaving " id " ..."))
   (try
     (let [e (poll-state id)]
@@ -53,4 +53,4 @@
 
     (println "desktop input e2e: ALL PASS")
     (finally
-      (try (loom/cut! id) (catch Exception _)))))
+      (try (loom/stop! id) (catch Exception _)))))

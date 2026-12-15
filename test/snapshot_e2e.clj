@@ -1,5 +1,5 @@
 ;; Real-VM e2e for the M4 snapshot/restore path. Exercises the hyperjay loom
-;; wrapper (weave-card! -> snapshot! -> restore-snapshot!), not just the
+;; wrapper (start-card! -> snapshot! -> restore-snapshot!), not just the
 ;; jolt-microvm primitive: proves a stamped rootfs state is captured, restore
 ;; reverts to it after a fresh boot, and the cached base is left clean.
 ;;
@@ -14,10 +14,10 @@
 
 (defn poll-state [id]
   (loop [n 0]
-    (let [s (get-in @loom/warp [id :state])]
+    (let [s (get-in @loom/vms [id :state])]
       (if (and (< n 240) (not (#{:running :failed} s)))
         (do (Thread/sleep 500) (recur (inc n)))
-        (get @loom/warp id)))))
+        (get @loom/vms id)))))
 
 (defn check! [label ok detail]
   (println (str (if ok "PASS " "FAIL ") label (when detail (str "  " detail))))
@@ -25,14 +25,14 @@
   (when-not ok (throw (ex-info (str "check failed: " label) {}))))
 
 (defn exec [id cmd & {:keys [root?] :or {root? false}}]
-  (vm/exec (get-in @loom/warp [id :vm]) cmd :root? root?))
+  (vm/exec (get-in @loom/vms [id :vm]) cmd :root? root?))
 
 (let [card {:id :snapshot-e2e
             :name "snapshot e2e"
             :recipe {:card-id :snapshot-e2e :image "alpine:3.20"}
             :opts {:image "alpine:3.20" :memory-mib 512 :cpus 1}
             :finish nil}
-      id (loom/weave-card! card)]
+      id (loom/start-card! card)]
   (println (str "weaving " id " ..."))
   (try
     (let [e (poll-state id)]
@@ -40,7 +40,7 @@
     (check! "guest answers exec" (zero? (:exit (exec id "echo up"))) nil)
     (loom/snapshot! id "e2e-baseline")
     (check! "baseline snapshot saved" (some #{"e2e-baseline"} (loom/snapshots id)) nil)
-    (vm/exec! (get-in @loom/warp [id :vm]) (str "sh -c 'echo MARKER > " marker "'") :root? true)
+    (vm/exec! (get-in @loom/vms [id :vm]) (str "sh -c 'echo MARKER > " marker "'") :root? true)
     (let [r (exec id (str "cat " marker) :root? true)]
       (check! "marker written + read back" (str/includes? (:stdout r) "MARKER") (str "exit=" (:exit r) " out=" (pr-str (:stdout r)))))
     (loom/snapshot! id "e2e-mutated")
@@ -57,8 +57,8 @@
       (check! "after mutated restore marker BACK" (str/includes? (:stdout r) "MARKER") (str "exit=" (:exit r) " out=" (pr-str (:stdout r)))))
     (println "snapshot e2e: ALL PASS")
     (finally
-      (let [v (get-in @loom/warp [id :vm])]
-        (try (loom/cut! id) (catch Exception _ nil))
+      (let [v (get-in @loom/vms [id :vm])]
+        (try (loom/stop! id) (catch Exception _ nil))
         (when v
           (try (vm/restore-snapshot! v "e2e-baseline") (catch Exception _ nil))
           (try (vm/delete-snapshot! v "e2e-baseline") (catch Exception _ nil))

@@ -3,7 +3,7 @@
 ;; the real GTK loop: open the modal, trigger the Browse-tags load (the exact
 ;; handler that used to receive a stray argument), let the tag fetch settle,
 ;; select a tag and profile, re-render the pane, then close. Weave is NOT run
-;; here (it boots a microVM); the card it would weave is covered by wizard_smoke.
+;; here (it boots a microVM); the card it would start is covered by wizard_smoke.
 ;;
 ;;   cd /home/jm/projects/jolt/hyperjay
 ;;   xvfb-run -a jolt run test/wizard_flow.clj

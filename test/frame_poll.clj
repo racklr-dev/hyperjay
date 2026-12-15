@@ -8,10 +8,10 @@
             [jolt.fs :as fs]))
 (defn poll-state [id]
   (loop [n 0]
-    (let [s (get-in @loom/warp [id :state])]
+    (let [s (get-in @loom/vms [id :state])]
       (if (and (< n 600) (not (#{:running :failed} s)))
         (do (Thread/sleep 500) (recur (inc n)))
-        (get @loom/warp id)))))
+        (get @loom/vms id)))))
 (defn non-black-count [rgba-bytes]
   (loop [i 0 n 0]
     (if (>= i (alength rgba-bytes))
@@ -21,11 +21,11 @@
                      (pos? (bit-and (aget rgba-bytes (+ i 1)) 0xFF))
                      (pos? (bit-and (aget rgba-bytes (+ i 2)) 0xFF)))
                (inc n) n)))))
-(let [id (loom/weave! :desktop-x11)]
+(let [id (loom/start! :desktop-x11)]
   (try
     (let [e (poll-state id)]
       (println (str "state: " (:state e)))
-      (let [path (get-in @loom/warp [id :display :display-path])]
+      (let [path (get-in @loom/vms [id :display :display-path])]
         (println "display-path: " path)
         (dotimes [i 30]
           (Thread/sleep 1000)
@@ -35,4 +35,4 @@
                   nb (non-black-count (:bytes frame))]
               (println (format "t=%2ds non-black=%d size=%d" (+ i 1) nb (alength (:bytes frame)))))
             (println (format "t=%2ds PPM missing" (+ i 1)))))))
-    (finally (try (loom/cut! id) (catch Exception _)))))
+    (finally (try (loom/stop! id) (catch Exception _)))))

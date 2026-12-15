@@ -31,15 +31,15 @@
       (println (str "  HOST PPM: " nb "/" total " non-black (" (format "%.2f" (* 100.0 (/ nb (max 1 total)))) "%)"))
       nb)))
 
-(let [id (loom/weave! :desktop-x11)]
+(let [id (loom/start! :desktop-x11)]
   (loop [n 0]
-    (let [s (get-in @loom/warp [id :state])]
+    (let [s (get-in @loom/vms [id :state])]
       (if (and (< n 600) (not (#{:running :failed} s)))
         (do (Thread/sleep 500) (recur (inc n)))
         (do
           (println "state:" s)
-          (when-let [v (get-in @loom/warp [id :vm])]
+          (when-let [v (get-in @loom/vms [id :vm])]
             (run! v "accel/glamor in log" "grep -iE 'glamor|accel|dri|swrast|llvmpipe|virtio_gpu|shadow' /tmp/Xorg.0.log 2>&1 | head -30")
-            (let [path (get-in @loom/warp [id :display :display-path])]
+            (let [path (get-in @loom/vms [id :display :display-path])]
               (dotimes [_ 3] (Thread/sleep 1500) (sample path))))
-          (loom/cut! id))))))
+          (loom/stop! id))))))

@@ -1,14 +1,14 @@
-;; The display windows — one native top-level GtkWindow per running warp thread
+;; The display windows — one native top-level GtkWindow per running vm thread
 ;; that has a desktop display.
 ;;
 ;; Where the bench used to embed a single :gl-area in its content pane and re-aim
-;; it at loom/focus, each warp now owns its own window: a GtkWindow whose sole
-;; child is a :gl-area wired by display/canvas-handlers to that warp id. This is
+;; it at loom/focus, each vm now owns its own window: a GtkWindow whose sole
+;; child is a :gl-area wired by display/canvas-handlers to that vm id. This is
 ;; the same "mount a reactive tree into a raw window" seam the wizard modal uses
 ;; (gtkx/modal-open!), except the window is a plain top-level one, not a modal.
 ;;
-;; Lifecycle follows the warp map, not the bench's focus: ensure-syncing! installs
-;; a watch on loom/warp that schedules sync! onto the GTK main loop (via
+;; Lifecycle follows the vm map, not the bench's focus: ensure-syncing! installs
+;; a watch on loom/vms that schedules sync! onto the GTK main loop (via
 ;; glimmer.backend/schedule, the same marshalling glimmer uses for off-thread
 ;; ratom writes). sync! opens a window for every running display thread that
 ;; lacks one and closes every window whose thread is gone or no longer
@@ -24,34 +24,34 @@
             [jolt.hyperjay.gtkx :as gtkx]))
 
 (defonce windows
-  "warp-id -> {:window GtkWindow* :root mounted-root-atom}. The open display
-  windows, one per running display warp. Reactive so the bench re-renders as
+  "vm-id -> {:window GtkWindow* :root mounted-root-atom}. The open display
+  windows, one per running display vm. Reactive so the bench re-renders as
   windows open and close."
   (r/atom {}))
 
 (defn open!
-  "Open a top-level GtkWindow showing warp-id's framebuffer, when the warp is
+  "Open a top-level GtkWindow showing vm-id's framebuffer, when the vm is
   running with a display and no window is open for it yet. Call on the GTK main
   loop. Idempotent."
-  [warp-id]
-  (when-not (get @windows warp-id)
-    (let [entry (get @loom/warp warp-id)
+  [vm-id]
+  (when-not (get @windows vm-id)
+    (let [entry (get @loom/vms vm-id)
           d (:display entry)]
       (when (and entry (= :running (:state entry)) d (:display-path d))
         (let [win (g/g-object-ref-sink (g/gtk-window-new))]
           (g/gtk-window-set-title win (str (:name entry) " — display"))
           (g/gtk-window-set-default-size win (long (or (:width d) 640))
                                              (long (or (:height d) 480)))
-          (let [root (ui/mount win :window [:gl-area (display/canvas-handlers warp-id)])]
+          (let [root (ui/mount win :window [:gl-area (display/canvas-handlers vm-id)])]
             (g/gtk-window-present win)
-            (swap! windows assoc warp-id {:window win :root root})))))))
+            (swap! windows assoc vm-id {:window win :root root})))))))
 
 (defn close!
-  "Close warp-id's display window, if one is open: unmount the tree (detaching
+  "Close vm-id's display window, if one is open: unmount the tree (detaching
   its reactive subscriptions), then destroy the window. Idempotent."
-  [warp-id]
-  (when-let [{:keys [window root]} (get @windows warp-id)]
-    (swap! windows dissoc warp-id)
+  [vm-id]
+  (when-let [{:keys [window root]} (get @windows vm-id)]
+    (swap! windows dissoc vm-id)
     (when root
       (try (ui/unmount! root window :window)
            (catch Throwable _ nil)))
@@ -65,18 +65,18 @@
     (close! id)))
 
 (defn raise!
-  "Present warp-id's display window (bring it to the front and focus it)."
-  [warp-id]
-  (when-let [{:keys [window]} (get @windows warp-id)]
+  "Present vm-id's display window (bring it to the front and focus it)."
+  [vm-id]
+  (when-let [{:keys [window]} (get @windows vm-id)]
     (g/gtk-window-present window)))
 
 (defn window-open?
-  "True when warp-id currently has an open display window."
-  [warp-id]
-  (boolean (get @windows warp-id)))
+  "True when vm-id currently has an open display window."
+  [vm-id]
+  (boolean (get @windows vm-id)))
 
 (defn sync!
-  "Reconcile the open display windows with the warp map: open a window for every
+  "Reconcile the open display windows with the vm map: open a window for every
   running display thread that lacks one, close every window whose thread is gone
   or no longer presenting. Runs on the GTK main loop (called via schedule)."
   []
@@ -84,7 +84,7 @@
                                  (when (and (= :running (:state e))
                                             (get-in e [:display :display-path]))
                                    id)))
-                     @loom/warp)]
+                     @loom/vms)]
     (doseq [id (keys @windows)]
       (when-not (contains? wanted id)
         (close! id)))
@@ -95,12 +95,12 @@
 (defonce ^:private syncing? (atom false))
 
 (defn ensure-syncing!
-  "Install (once) a watch on loom/warp that schedules sync! onto the GTK main
-  loop whenever the warp map changes, so display windows follow boot/cut/reboot
+  "Install (once) a watch on loom/vms that schedules sync! onto the GTK main
+  loop whenever the vm map changes, so display windows follow boot/cut/reboot
   without the UI tree owning the side effect. Safe to call before or after the
   GTK loop starts — the watch posts a g_idle_add that fires once it runs."
   []
   (when (compare-and-set! syncing? false true)
-    (add-watch (:state loom/warp) ::display-windows
+    (add-watch (:state loom/vms) ::display-windows
                (fn [_k _ref _old _new]
                  (b/schedule sync!)))))
