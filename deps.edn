@@ -33,7 +33,8 @@
          cui        "jolt run -m jolt.hyperjay.main-cui"
          x11        "jolt run examples/desktop-x11.clj"
          wayland    "jolt run examples/desktop-wayland.clj"
-         single-app "jolt run examples/single-app.clj"}
+         single-app "jolt run examples/single-app.clj"
+         utm-cui     "jolt run -m jolt.hyperjay.utm-cui"}
 
  :aliases {:test {:extra-paths ["test"]}
            :check {:extra-paths ["test"] :main-opts ["-m" "tbd.check"]}}}
