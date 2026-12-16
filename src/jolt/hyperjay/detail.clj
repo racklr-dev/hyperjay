@@ -1,28 +1,50 @@
 ;; jolt.hyperjay.detail — the VM detail page, 1:1 with spec/utm-ux-cui-spec.md:
-;; header + state-badge + toolbar, console-view, and a 320px side-panel with
-;; snapshot/drive/usb lists.
+;; header + state-badge + toolbar, console-view with display modes, and a 320px
+;; side-panel with snapshot/drive lists. Snapshots panel toggled from toolbar.
 (ns jolt.hyperjay.detail
   (:require [jolt.hyperjay.vm :as loom]))
+
+(defonce display-mode (atom :gui))
+(defonce show-snapshots (atom false))
 
 (defn- state-badge [state]
   [:box {:width 12 :height 12 :radius 6
          :bg (case state :running "#22c55e" :paused "#f59e0b" :failed "#ef4444" "#6b7280")}])
 
-(defn- toolbar [{:keys [id state]}]
+(defn- toolbar [id]
   [:row {:gap 8}
-   [:button {:label "Start" :on-click #(when (#{:stopped :paused} state) (loom/start-card! id))}]
+   [:button {:label "Start" :on-click #(loom/start-card! id)}]
    [:button {:label "Stop" :on-click #(loom/stop! id)}]
-   [:button {:label "Snapshots"}]
+   [:button {:label "Snapshots" :on-click #(swap! show-snapshots not)}]
    [:button {:label "Settings"}]
    [:button {:label "USB Devices"}]])
 
-(defn- side-panel [{:keys [id]}]
+(defn- console-view [id]
+  [:box {:width 500 :bg "#111827" :pad 8}
+   [:secondary {:text (str "console (" (name @display-mode) ")")}]])
+
+(defn- side-panel [id]
   [:vbox {:gap 8 :width 320 :pad 8}
    [:label {:label "VM Details"}]
    [:secondary {:text (str "state: " (get @loom/vms id))}]
    [:button {:label "Save Snapshot" :on-click #(loom/stamp! id)}]
    (if-let [snaps (seq (loom/snapshots id))]
-     (into [:vbox {:gap 4}] (map (fn [s] [:row {:gap 4} [:secondary {:text s} [:button {:label "Restore"}]]]) snaps))
+     (into [:vbox {:gap 4}]
+           (map (fn [s] [:row {:gap 4} [:secondary {:text s}]
+                        [:button {:label "Restore" :on-click #(loom/restore-snapshot! id s)}]])
+                snaps))
+     [:secondary {:text "No snapshots"}])])
+
+(defn- snapshots-view [id]
+  [:vbox {:gap 8 :pad 8}
+   [:label {:label "Snapshots"}]
+   [:button {:label "Save Snapshot" :on-click #(loom/stamp! id)}]
+   (if-let [snaps (seq (loom/snapshots id))]
+     (into [:vbox {:gap 4}]
+           (map (fn [s] [:row {:gap 4} [:secondary {:text s}]
+                        [:button {:label "Restore" :on-click #(loom/restore-snapshot! id s)}]
+                        [:button {:label "Delete" :on-click #(loom/delete-snapshot! id s)}]])
+                snaps))
      [:secondary {:text "No snapshots"}])])
 
 (defn detail-view [id]
@@ -32,7 +54,12 @@
       (state-badge (:state e))
       [:label {:label (str (:name e))}]
       [:secondary {:text (str (:state e))}]]
-     (toolbar e)
+     (toolbar id)
      [:row {:gap 8}
-      [:box {:width 500 :bg "#111827"} [:secondary {:text "console"}]]
-      (side-panel e)]]))
+      [:button {:label "gui" :on-click #(reset! display-mode :gui)}]
+      [:button {:label "terminal" :on-click #(reset! display-mode :terminal)}]
+      [:button {:label "headless" :on-click #(reset! display-mode :headless)}]]
+     [:row {:gap 8}
+      (console-view id)
+      (side-panel id)]
+     (when @show-snapshots (snapshots-view id))]))
