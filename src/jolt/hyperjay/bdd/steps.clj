@@ -9,6 +9,7 @@
             [jolt.hyperjay.vm :as loom]
             [jolt.hyperjay.fleet :as fleet]
             [jolt.hyperjay.fleet-ui :as fleet-ui]
+            [jolt.hyperjay.cards :as cards]
             [jolt.hyperjay.cui :as cui]
             [jolt.hyperjay.discover :as d]
             [glimmer-cui.headless :as h]))
@@ -19,6 +20,11 @@
 (cui/install!)  ; register the shim tags so the fleet view mounts headlessly
 
 (defonce ^:private vm-counter (atom 0))
+(defonce ^:private home-hiccup (atom nil))
+(defn- hiccup-strs [x]
+  (when x
+    (if (string? x) [x]
+        (mapcat hiccup-strs (next x)))))
 (defn- fake-vms [n state]
   (let [start @vm-counter]
     (swap! vm-counter + n)
@@ -142,4 +148,23 @@
    [#"^Then the absolute position and button reach the guest mouse$"
     (fn [] (pending! "input forwarding (CUI) not verified"))]
    [#"^And the vm has a display frame$"
-    (fn [] (pending! "framebuffer frame fixture"))]])
+    (fn [] (pending! "framebuffer frame fixture"))]
+   ;; ---- UTM UX port ----
+   [#"^Given no vms are started$"
+    (fn [] (reset! loom/vms {}) true)]
+   [#"^When the home page is shown$"
+    (fn [] (reset! home-hiccup (fleet-ui/fleet-view)) true)]
+   [#"^Then the home shows nav items (.+) $"
+    (fn [items] (assert! (every? #(some (fn [s] (= s %)) (hiccup-strs @home-hiccup)) (str/split items #" "))) true)]
+   [#"^And the header reads (.+) $"
+    (fn [t] (assert! (some #{t} (hiccup-strs @home-hiccup))) true)]
+   [#"^And the empty state reads (.+) $"
+    (fn [t] (assert! (some #{t} (hiccup-strs @home-hiccup))) true)]
+   [#"^Then the home shows a vm-card for the vm$"
+    (fn [] (assert! (some #(= :box (first %)) @home-hiccup)) true)]
+   [#"^And the card offers Start and Stop$"
+    (fn [] (assert! (every? #(some #{%} (hiccup-strs @home-hiccup)) ["Start" "Stop"])) true)]
+   [#"^When I press Create a New Virtual Machine$"
+    (fn [] (reset! loom/focus (loom/start! (first (cards/card-ids)))) true)]
+   [#"^Then a vm is started$"
+    (fn [] (assert! (seq @loom/vms)) true)]])
