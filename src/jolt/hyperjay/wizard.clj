@@ -189,10 +189,17 @@
     (reset! wizard-modal nil)
     (surface/modal-close! m)))
 
+(defonce wizard-mode
+  "The create wizard's mode: :virtualize (jolt-microvm) or :emulate."
+  (atom :virtualize))
+
 (defn wizard-dialog
   "The windowed modal body: the wizard pane plus a Cancel button to dismiss."
   []
   [:vbox {:spacing 4 :margin 8 :width-request 400}
+   [:row {:spacing 8}
+    [:button {:label "Virtualize" :on-click #(reset! wizard-mode :virtualize)}]
+    [:button {:label "Emulate" :on-click #(reset! wizard-mode :emulate)}]]
    [wizard-pane]
    [:button {:label "Cancel"
              :hexpand true
