@@ -42,4 +42,4 @@
                  :on-click #(let [vm (loom/start! (first (cards/card-ids)))]
                               (reset! loom/focus vm))}]]
       (into [:vbox {:gap 16}]
-            (map (fn [[id e]] [vm-card id e]) @loom/vms)))]])
+            (map (fn [[id e]] (vm-card id e)) @loom/vms)))]])

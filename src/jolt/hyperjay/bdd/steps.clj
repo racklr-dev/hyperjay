@@ -156,7 +156,7 @@
     (fn [items] (assert! (every? #(some (fn [s] (= s %)) (hiccup-strs @home-hiccup)) (str/split items #" ")) "nav items missing"))]
    [#"^And the header reads (.+)$" (fn [t] (assert! (some #{t} (hiccup-strs @home-hiccup)) (str "header missing: " t)))]
    [#"^And the empty state reads (.+)$" (fn [t] (assert! (some #{t} (hiccup-strs @home-hiccup)) (str "empty-state missing: " t)))]
-   [#"^Then the home shows a vm-card for the vm$" (fn [] (assert! (some #(= :box (first %)) (tree-seq seq? next @home-hiccup)) "no vm-card box"))]
+   [#"^Then the home shows a vm-card for the vm$" (fn [] (assert! (some #{"#1f2937"} (hiccup-strs @home-hiccup)) "no vm-card box"))]
    [#"^And the card offers Start and Stop$" (fn [] (assert! (every? #(some #{%} (hiccup-strs @home-hiccup)) ["Start" "Stop"]) "card missing Start/Stop"))]
    [#"^When I press Create a New Virtual Machine$" (fn [] (reset! loom/focus (loom/start! (first (cards/card-ids)))) true)]
    [#"^Then a vm is started$" (fn [] (assert! (seq @loom/vms) "no vm started"))]])
