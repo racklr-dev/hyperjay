@@ -55,7 +55,9 @@
   []
   (w/register!
     {:vbox       (box-spec raw/cui_column_begin)
+     :column     (box-spec raw/cui_column_begin)
      :hbox       (box-spec raw/cui_row_begin)
+     :row        (box-spec raw/cui_row_begin)
      :scrolled   {:kind :container
                   :compile (fn [_ _]
                              (let [o (w/opts-ptr :cui_scroll_opts {} #{})]
