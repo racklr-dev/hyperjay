@@ -27,7 +27,7 @@
   "The Home page per spec: nav, header, then empty-state or the vm grid."
   []
   [:row {:gap 8}
-   [nav]
+   (nav)
    [:vbox {:gap 16 :pad 24 :hexpand true}
     [:row {:gap 8 :align :center}
      [:label {:label "Virtual Machines"}]

@@ -22,9 +22,9 @@
 (defonce ^:private vm-counter (atom 0))
 (defonce ^:private home-hiccup (atom nil))
 (defn- hiccup-strs [x]
-  (when x
-    (if (string? x) [x]
-        (mapcat hiccup-strs (next x)))))
+  (cond (string? x) [x]
+        (coll? x) (mapcat hiccup-strs x)
+        :else []))
 (defn- fake-vms [n state]
   (let [start @vm-counter]
     (swap! vm-counter + n)
@@ -150,21 +150,13 @@
    [#"^And the vm has a display frame$"
     (fn [] (pending! "framebuffer frame fixture"))]
    ;; ---- UTM UX port ----
-   [#"^Given no vms are started$"
-    (fn [] (reset! loom/vms {}) true)]
-   [#"^When the home page is shown$"
-    (fn [] (reset! home-hiccup (fleet-ui/fleet-view)) true)]
-   [#"^Then the home shows nav items (.+) $"
-    (fn [items] (assert! (every? #(some (fn [s] (= s %)) (hiccup-strs @home-hiccup)) (str/split items #" "))) true)]
-   [#"^And the header reads (.+) $"
-    (fn [t] (assert! (some #{t} (hiccup-strs @home-hiccup))) true)]
-   [#"^And the empty state reads (.+) $"
-    (fn [t] (assert! (some #{t} (hiccup-strs @home-hiccup))) true)]
-   [#"^Then the home shows a vm-card for the vm$"
-    (fn [] (assert! (some #(= :box (first %)) @home-hiccup)) true)]
-   [#"^And the card offers Start and Stop$"
-    (fn [] (assert! (every? #(some #{%} (hiccup-strs @home-hiccup)) ["Start" "Stop"])) true)]
-   [#"^When I press Create a New Virtual Machine$"
-    (fn [] (reset! loom/focus (loom/start! (first (cards/card-ids)))) true)]
-   [#"^Then a vm is started$"
-    (fn [] (assert! (seq @loom/vms)) true)]])
+   [#"^Given no vms are started$" (fn [] (reset! loom/vms {}) true)]
+   [#"^When the home page is shown$" (fn [] (reset! home-hiccup (fleet-ui/fleet-view)) true)]
+   [#"^Then the home shows nav items (.+)$"
+    (fn [items] (assert! (every? #(some (fn [s] (= s %)) (hiccup-strs @home-hiccup)) (str/split items #" ")) "nav items missing"))]
+   [#"^And the header reads (.+)$" (fn [t] (assert! (some #{t} (hiccup-strs @home-hiccup)) (str "header missing: " t)))]
+   [#"^And the empty state reads (.+)$" (fn [t] (assert! (some #{t} (hiccup-strs @home-hiccup)) (str "empty-state missing: " t)))]
+   [#"^Then the home shows a vm-card for the vm$" (fn [] (assert! (some #(= :box (first %)) (tree-seq seq? next @home-hiccup)) "no vm-card box"))]
+   [#"^And the card offers Start and Stop$" (fn [] (assert! (every? #(some #{%} (hiccup-strs @home-hiccup)) ["Start" "Stop"]) "card missing Start/Stop"))]
+   [#"^When I press Create a New Virtual Machine$" (fn [] (reset! loom/focus (loom/start! (first (cards/card-ids)))) true)]
+   [#"^Then a vm is started$" (fn [] (assert! (seq @loom/vms) "no vm started"))]])
