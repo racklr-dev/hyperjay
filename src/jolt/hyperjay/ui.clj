@@ -237,6 +237,12 @@
        [:label {:markup [:b (:name entry)] :wrap true}]
        [:selectable-label {:label (str "state:  " (name (:state entry)))}]
        [:selectable-label {:label (str "card:   " (:card-id entry))}]
+       [:selectable-label {:label (str "arch:   " (or (:arch entry) "ARM64"))}]
+       [:selectable-label {:label (str "machine:" (or (:machine entry) "virt"))}]
+       [:selectable-label {:label (str "memory: " (or (:memory entry) "4G"))}]
+       [:selectable-label {:label (str "size:   " (or (:size entry) "-"))}]
+       [:selectable-label {:label (str "shared: " (or (:shared-dir entry) "-"))}]
+       [:selectable-label {:label (str "cd/dvd: " (or (:iso entry) "-"))}]
        (when-let [d (:display entry)]
          [:vbox {:spacing 0}
           [:selectable-label {:label (str "ip:     " (:ip d))}]
