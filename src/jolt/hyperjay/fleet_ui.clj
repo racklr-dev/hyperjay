@@ -5,7 +5,9 @@
   (:require [clojure.string :as str]
             [jolt.hyperjay.vm :as loom]
             [jolt.hyperjay.cards :as cards]
-            [jolt.hyperjay.pages :as pages]))
+            [jolt.hyperjay.pages :as pages]
+            [jolt.hyperjay.tokens :as tok]
+            [jolt.hyperjay.icons :as icons]))
 
 (def ^:private nav-items ["Home" "Gallery" "Server" "Settings"])
 
@@ -15,8 +17,8 @@
      [:button {:label i :on-click #(reset! pages/current-page (keyword (str/lower-case i)))}])])
 
 (defn- vm-card [id e]
-  [:box {:gap 8 :pad 8 :radius 12 :bg "#1f2937" :align :center}
-   [:box {:width 28 :height 28 :radius 6 :bg :accent :align :center :justify :center}
+  [:box {:gap 8 :pad 8 :radius 12 :bg (tok/colors :surface-raised) :align :center}
+   [:box {:width 28 :height 28 :radius 6 :bg (icons/tile :other) :align :center :justify :center}
     [:label {:label (str/upper-case (subs (str (:name e)) 0 1))}]]
    [:vbox {:gap 2}
     [:label {:label (str (:name e))}]
