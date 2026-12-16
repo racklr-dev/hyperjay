@@ -269,11 +269,11 @@
   vm's workspace (framebuffer + inspector) when one is."
   []
   (if @loom/focus
-    [:vbox {:spacing 8 :margin 8}
+    [:vbox {:spacing 8 :margin 8 :hexpand true}
      [:button {:label "\u2190 Fleet" :on-click #(reset! loom/focus nil)}]
      [:hbox {:spacing 8}
       [content-pane]
       [inspector]]]
-    [:vbox {:spacing 8 :margin 8}
+    [:vbox {:spacing 8 :margin 8 :hexpand true}
      [fleet-ui/fleet-view]
      [start-section]]))
