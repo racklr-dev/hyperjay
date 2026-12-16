@@ -2,7 +2,8 @@
 ;; header + state-badge + toolbar, console-view with display modes, and a 320px
 ;; side-panel with snapshot/drive lists. Snapshots panel toggled from toolbar.
 (ns jolt.hyperjay.detail
-  (:require [jolt.hyperjay.vm :as loom]))
+  (:require [jolt.hyperjay.vm :as loom]
+            [jolt.hyperjay.surface :as surface]))
 
 (defonce display-mode (atom :gui))
 (defonce show-snapshots (atom false))
@@ -20,8 +21,11 @@
    [:button {:label "USB Devices"}]])
 
 (defn- console-view [id]
-  [:box {:width 500 :bg "#111827" :pad 8}
-   [:secondary {:text (str "console (" (name @display-mode) ")")}]])
+  (let [e (get @loom/vms id)]
+    [:box {:width 500 :bg "#111827" :pad 8}
+     (if (and e (= :running (:state e)) (:display e))
+       (or (surface/framebuffer id e) [:secondary {:text "console"}])
+       [:secondary {:text (str "console (" (name @display-mode) ")")}])]))
 
 (defn- side-panel [id]
   [:vbox {:gap 8 :width 320 :pad 8}

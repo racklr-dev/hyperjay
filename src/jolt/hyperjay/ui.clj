@@ -280,5 +280,4 @@
      [:button {:label "\u2190 Fleet" :on-click #(reset! loom/focus nil)}]
      [detail/detail-view @loom/focus]]
     [:vbox {:spacing 8 :margin 8 :hexpand true}
-     [fleet-ui/fleet-view]
-     [start-section]]))
+     [fleet-ui/fleet-view]]))
