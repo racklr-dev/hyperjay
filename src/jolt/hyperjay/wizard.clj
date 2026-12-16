@@ -177,7 +177,7 @@
 
 ;; --- windowed modal ----------------------------------------------------------
 (defonce wizard-modal
-  "The open wizard modal's handle ({:window :root} from gtkx/modal-open!), or nil
+  "The open wizard modal's handle ({:window :root} from surface/modal-open!), or nil
   when no modal is up. Imperative state, not reactive: the pane inside re-renders
   on @wizard; this only records the window so it can be closed and released."
   (atom nil))

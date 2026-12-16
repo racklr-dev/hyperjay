@@ -1,7 +1,7 @@
 ;; Xvfb mount proof for the wizard modal: open the wizard as a REAL modal
 ;; GtkWindow in a running GTK app, transient for the application's active window
 ;; (the main window here), then close it, asserting the handle state around both.
-;; Also proves gtkx/active-window resolves the presented window — the mechanism
+;; Also proves surface/modal-open! resolves the presented window — the mechanism
 ;; open-modal! uses instead of a value-bearing :on-click signal, which would
 ;; collide with :on-click in glimmer-gtk's signal-value table (keyed by GTK signal
 ;; NAME) and pass every plain :on-click handler an unwanted argument.
@@ -18,7 +18,7 @@
             [glimmer-gtk.ffi :as g]
             [jolt.ffi :as ffi]
             [jolt.hyperjay.wizard :as wizard]
-            [jolt.hyperjay.gtkx :as gtkx]))
+            [jolt.hyperjay.surface :as surface]))
 
 (ffi/defcfn gtk-window-get-transient-for "gtk_window_get_transient_for" [:pointer] :pointer)
 
