@@ -1,27 +1,45 @@
-;; jolt.hyperjay.fleet-ui — the fleet sidebar, the bench's home screen (UTM port).
-;; One row per vm: an icon tile, name + subtitle, and a Run button that focuses
-;; the vm. Optional vms map for tests.
+;; jolt.hyperjay.fleet-ui — the Home page, 1:1 with spec/utm-ux-cui-spec.md.
+;; sidebar-nav + header + empty-state / vm-card grid. Only hyperjay's own vms
+;; are listed (no stale discover merge) so first start is empty, per spec.
 (ns jolt.hyperjay.fleet-ui
   (:require [clojure.string :as str]
-            [jolt.hyperjay.fleet :as fleet]
-            [jolt.hyperjay.discover :as discover]
-            [jolt.hyperjay.vm :as loom]))
+            [jolt.hyperjay.vm :as loom]
+            [jolt.hyperjay.cards :as cards]))
 
-(defn- all-vms [] (merge (discover/discover) @loom/vms))
+(def ^:private nav-items ["Home" "Gallery" "Server" "Settings"])
 
-(defn- vm-row [r]
-  [:row {:gap 8 :align :center}
+(defn- nav []
+  [:vbox {:gap 4 :width 160 :pad 8}
+   (for [i nav-items]
+     [:button {:label i :on-click (constantly nil)}])])
+
+(defn- vm-card [id e]
+  [:box {:gap 8 :pad 8 :radius 12 :bg "#1f2937" :align :center}
    [:box {:width 28 :height 28 :radius 6 :bg :accent :align :center :justify :center}
-    [:label {:label (str/upper-case (subs (or (:name r) "?") 0 1))}]]
+    [:label {:label (str/upper-case (subs (str (:name e)) 0 1))}]]
    [:vbox {:gap 2}
-    [:label {:label (or (:name r) "")}]
-    [:secondary {:text (str (name (:state r)) " " (or (:card r) ""))}]]
-   [:button {:label "Run" :on-click #(reset! loom/focus (:id r))}]])
+    [:label {:label (str (:name e))}]
+    [:secondary {:text (name (:state e))}]]
+   [:button {:label "Start" :on-click #(reset! loom/focus id)}]
+   [:button {:label "Stop" :on-click #(loom/stop! id)}]])
 
 (defn fleet-view
-  "The fleet home screen: a summary heading, then one sidebar row per vm."
-  ([] (fleet-view (all-vms)))
-  ([vms]
-   [:vbox {:gap 8 :pad 8}
-    [:label {:label (fleet/summary-str vms)}]
-    (into [:vbox {:gap 4}] (map vm-row (fleet/rows vms)))]))
+  "The Home page per spec: nav, header, then empty-state or the vm grid."
+  []
+  [:row {:gap 8}
+   [nav]
+   [:vbox {:gap 16 :pad 24 :hexpand true}
+    [:row {:gap 8 :align :center}
+     [:label {:label "Virtual Machines"}]
+     [:button {:label "Create a New Virtual Machine"
+               :on-click #(let [vm (loom/start! (first (cards/card-ids)))]
+                            (reset! loom/focus vm))}]]
+    (if (empty? @loom/vms)
+      [:vbox {:gap 8 :align :center :justify :center :vexpand true}
+       [:label {:label "No virtual machines yet"}]
+       [:secondary {:text "Browse the UTM Gallery or create a new VM to get started"}]
+       [:button {:label "Create a New Virtual Machine"
+                 :on-click #(let [vm (loom/start! (first (cards/card-ids)))]
+                              (reset! loom/focus vm))}]]
+      (into [:vbox {:gap 16}]
+            (map (fn [[id e]] [vm-card id e]) @loom/vms)))]])
