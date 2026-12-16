@@ -132,6 +132,24 @@
     (throw (ex-info "unknown card" {:card-id card-id
                                     :known (cards/card-ids)}))))
 
+(defn pause!
+  "Pause a running vm (suspend); state :paused. jolt-microvm has no pause yet, so this is a state transition until the lib gains one."
+  [id]
+  (when (get @vms id) (set-state! id :state :paused)))
+
+(defn resume!
+  "Resume a paused vm; state :running."
+  [id]
+  (when (get @vms id) (set-state! id :state :running)))
+
+(defn delete!
+  "Delete a vm: stop it and drop the entry (like qemu rm)."
+  [id]
+  (when-let [v (get-in @vms [id :vm])]
+    (try (vm/stop! v) (catch Exception _)))
+  (when (= id @focus) (reset! focus nil))
+  (swap! vms dissoc id))
+
 (defn stop!
   "Stop a vm thread: stop the VM if it is alive, then drop its entry."
   [id]

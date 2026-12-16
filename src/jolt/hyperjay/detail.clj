@@ -13,12 +13,17 @@
          :bg (case state :running "#22c55e" :paused "#f59e0b" :failed "#ef4444" "#6b7280")}])
 
 (defn- toolbar [id]
-  [:row {:gap 8}
-   [:button {:label "Start" :on-click #(loom/start-card! id)}]
-   [:button {:label "Stop" :on-click #(loom/stop! id)}]
-   [:button {:label "Snapshots" :on-click #(swap! show-snapshots not)}]
-   [:button {:label "Settings"}]
-   [:button {:label "USB Devices"}]])
+  (let [st (:state (get @loom/vms id))]
+    [:row {:gap 8}
+     [:button {:label "Start" :on-click #(when (#{:stopped :paused} st) (loom/start-card! id))}]
+     [:button {:label "Pause" :on-click #(when (= :running st) (loom/pause! id))}]
+     [:button {:label "Resume" :on-click #(when (= :paused st) (loom/resume! id))}]
+     [:button {:label "Reboot" :on-click #(when (= :running st) (loom/reboot! id))}]
+     [:button {:label "Stop" :on-click #(loom/stop! id)}]
+     [:button {:label "Delete" :on-click #(loom/delete! id)}]
+     [:button {:label "Snapshots" :on-click #(swap! show-snapshots not)}]
+     [:button {:label "Settings"}]
+     [:button {:label "USB Devices"}]]))
 
 (defn- console-view [id]
   (let [e (get @loom/vms id)]
