@@ -64,6 +64,13 @@
                                {:begin (fn [ui] (raw/cui_scroll_begin ui o))
                                 :end raw/cui_scroll_end}))}
      :separator  (w/spec-for :separator)
+     :spacer     (w/spec-for :spacer)
+     :badge      (w/spec-for :badge)
+     :progress   (w/spec-for :progress)
+     :slider     (w/spec-for :slider)
+     :checkbox   (w/spec-for :checkbox)
+     :switch     (w/spec-for :switch)
+     :dialog-footer (w/spec-for :dialog-footer)
      :button     (button-spec)
      :primary-button (button-spec)
      :label      (text-spec)
