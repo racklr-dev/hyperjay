@@ -2,7 +2,8 @@
 ;; One row per vm: an icon tile, name + subtitle, and a Run button that focuses
 ;; the vm. Optional vms map for tests.
 (ns jolt.hyperjay.fleet-ui
-  (:require [jolt.hyperjay.fleet :as fleet]
+  (:require [clojure.string :as str]
+            [jolt.hyperjay.fleet :as fleet]
             [jolt.hyperjay.discover :as discover]
             [jolt.hyperjay.vm :as loom]))
 
@@ -10,7 +11,8 @@
 
 (defn- vm-row [r]
   [:row {:gap 8 :align :center}
-   [:box {:width 28 :height 28 :radius 6 :bg :accent}]
+   [:box {:width 28 :height 28 :radius 6 :bg :accent :align :center :justify :center}
+    [:label {:label (str/upper-case (subs (or (:name r) "?") 0 1))}]]
    [:vbox {:gap 2}
     [:label {:label (or (:name r) "")}]
     [:secondary {:text (str (name (:state r)) " " (or (:card r) ""))}]]
