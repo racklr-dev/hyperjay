@@ -1,5 +1,5 @@
 ;; jolt.hyperjay.fleet-ui — the fleet sidebar, the bench's home screen (UTM port).
-;; One row per vm: an icon tile, name + subtitle, and a play button that focuses
+;; One row per vm: an icon tile, name + subtitle, and a Run button that focuses
 ;; the vm. Optional vms map for tests.
 (ns jolt.hyperjay.fleet-ui
   (:require [jolt.hyperjay.fleet :as fleet]
@@ -13,8 +13,8 @@
    [:box {:width 28 :height 28 :radius 6 :bg :accent}]
    [:vbox {:gap 2}
     [:label {:label (or (:name r) "")}]
-    [:secondary {:label (str (name (:state r)) " " (or (:card r) ""))}]]
-   [:button {:label "▶" :on-click #(reset! loom/focus (:id r))}]])
+    [:secondary {:text (str (name (:state r)) " " (or (:card r) ""))}]]
+   [:button {:label "Run" :on-click #(reset! loom/focus (:id r))}]])
 
 (defn fleet-view
   "The fleet home screen: a summary heading, then one sidebar row per vm."
