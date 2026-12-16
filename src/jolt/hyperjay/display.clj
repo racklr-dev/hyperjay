@@ -1,5 +1,5 @@
 ;; The display canvas — the guest framebuffer drawn natively in a top-level
-;; window, one per vm thread (see display-window.clj for the window lifecycle).
+;; window, one per vm thread (see surface-cui for the window lifecycle).
 ;;
 ;; A desktop thread's :display holds {:ip :display-path :width :height}. The
 ;; runner rewrites the P6 PPM at :display-path on every presented frame (atomic
@@ -13,7 +13,7 @@
 ;; GtkGLArea's realize and render signals, so GL calls belong only there.
 ;;
 ;; Every handler here is parameterized by vm-id (the loom thread it serves),
-;; captured in the closures display-window builds, so a canvas reads exactly its
+;; captured in the closures surface-cui builds, so a canvas reads exactly its
 ;; own thread's frame and routes input to it — independent of the bench's
 ;; loom/focus selection.
 (ns jolt.hyperjay.display

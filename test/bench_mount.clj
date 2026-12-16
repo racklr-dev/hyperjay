@@ -9,8 +9,8 @@
   (:require [glimmer.core :as ui]
             [glimmer-gtk.core]           ; installs the GTK4 backend
             [jolt.hyperjay.ui :as bench]
-            [jolt.hyperjay.gtkx :as gtkx]))
+            [jolt.hyperjay.surface :as surface]))
 
-(gtkx/silence-a11y!)   ; before GTK initialises
+(surface/silence!)   ; before GTK initialises
 (ui/run bench/bench :title "bench mount smoke" :width 1080 :height 680 :auto-quit-ms 1500)
 (println "bench mount: OK")
