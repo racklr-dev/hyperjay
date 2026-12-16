@@ -4,14 +4,15 @@
 (ns jolt.hyperjay.fleet-ui
   (:require [clojure.string :as str]
             [jolt.hyperjay.vm :as loom]
-            [jolt.hyperjay.cards :as cards]))
+            [jolt.hyperjay.cards :as cards]
+            [jolt.hyperjay.pages :as pages]))
 
 (def ^:private nav-items ["Home" "Gallery" "Server" "Settings"])
 
 (defn- nav []
   [:vbox {:gap 4 :width 160 :pad 8}
    (for [i nav-items]
-     [:button {:label i :on-click (constantly nil)}])])
+     [:button {:label i :on-click #(reset! pages/current-page (keyword (str/lower-case i)))}])])
 
 (defn- vm-card [id e]
   [:box {:gap 8 :pad 8 :radius 12 :bg "#1f2937" :align :center}
@@ -42,4 +43,5 @@
                  :on-click #(let [vm (loom/start! (first (cards/card-ids)))]
                               (reset! loom/focus vm))}]]
       (into [:vbox {:gap 16}]
-            (map (fn [[id e]] (vm-card id e)) @loom/vms)))]])
+            (map (fn [[id e]] (vm-card id e)) @loom/vms)))
+     (pages/page-view)]])
