@@ -27,7 +27,8 @@
   [p]
   (cond-> {}
     (contains? p :spacing) (assoc :gap (:spacing p))
-    (contains? p :margin)  (assoc :pad (:margin p))))
+    (contains? p :margin)  (assoc :pad (:margin p))
+    (contains? p :width)   (assoc :width (:width p))))
 
 (defn- box-spec [begin-fn]
   {:kind :container
