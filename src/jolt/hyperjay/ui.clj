@@ -15,6 +15,7 @@
             [jolt.hyperjay.wizard :as wizard]
             [jolt.hyperjay.surface :as surface]  ; backend-neutral display/window facade
             [jolt.hyperjay.fleet-ui :as fleet-ui]
+            [jolt.hyperjay.detail :as detail]
             [glimmer.ratom :as r]))
 
 (defn- state-color [state]
@@ -277,9 +278,7 @@
   (if @loom/focus
     [:vbox {:spacing 8 :margin 8 :hexpand true}
      [:button {:label "\u2190 Fleet" :on-click #(reset! loom/focus nil)}]
-     [:hbox {:spacing 8}
-      [content-pane]
-      [inspector]]]
+     [detail/detail-view @loom/focus]]
     [:vbox {:spacing 8 :margin 8 :hexpand true}
      [fleet-ui/fleet-view]
      [start-section]]))
