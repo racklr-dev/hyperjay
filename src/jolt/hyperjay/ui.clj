@@ -272,6 +272,13 @@
    [:button {:label "+ New from registry\u2026"
              :on-click #(wizard/open-modal!)}]])
 
+(defn- nav-bar []
+  [:row {:gap 8 :pad 4}
+   [:button {:label "Home" :on-click #(do (reset! pages/current-page :home) (reset! loom/focus nil))}]
+   [:button {:label "Settings" :on-click #(reset! pages/current-page :settings)}]
+   [:button {:label "Server" :on-click #(reset! pages/current-page :server)}]
+   [:button {:label "USB" :on-click #(reset! pages/current-page :usb)}]])
+
 (defn bench
   "The bench, fleet-first: the fleet list when nothing is focused; the focused
   vm's workspace (framebuffer + inspector) when one is. Nav pages (Settings /
@@ -280,12 +287,15 @@
   (cond
     (#{:settings :settings-system :settings-network :server :usb} @pages/current-page)
     [:vbox {:spacing 8 :margin 8 :hexpand true}
+     [nav-bar]
      [:button {:label "← Fleet" :on-click #(reset! pages/current-page :home)}]
      [pages/page-view]]
     @loom/focus
     [:vbox {:spacing 8 :margin 8 :hexpand true}
+     [nav-bar]
      [:button {:label "← Fleet" :on-click #(reset! loom/focus nil)}]
      [detail/detail-view @loom/focus]]
     :else
     [:vbox {:spacing 8 :margin 8 :hexpand true}
+     [nav-bar]
      [fleet-ui/fleet-view]]))
