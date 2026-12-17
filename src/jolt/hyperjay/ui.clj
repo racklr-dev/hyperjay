@@ -301,6 +301,9 @@
   []
   (let [content
         (cond
+          @wizard/open?
+          [:vbox {:spacing 8 :margin 8 :hexpand true}
+           (wizard/wizard-dialog)]
           (#{:settings :settings-system :settings-network :server :usb :gallery} @pages/current-page)
           [:vbox {:spacing 8 :margin 8 :hexpand true}
            (nav-bar)
