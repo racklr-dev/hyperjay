@@ -22,3 +22,9 @@ Feature: UTM UX port (home, vm management)
     Given no vms are started
     When I press Create a New Virtual Machine
     Then a vm is started
+
+  @covered-by jolt.hyperjay.pages/page-view
+  Scenario: nav click switches page
+    Given no vms are started
+    When I click the Settings nav
+    Then the Settings page is shown

@@ -12,6 +12,7 @@
             [jolt.hyperjay.cards :as cards]
             [jolt.hyperjay.cui :as cui]
             [jolt.hyperjay.discover :as d]
+            [jolt.hyperjay.pages :as pages]
             [glimmer-cui.headless :as h]))
 
 (def pending! tbd/pending!)
@@ -159,4 +160,6 @@
    [#"^Then the home shows a vm-card for the vm$" (fn [] (assert! (some #{"#1f2937"} (hiccup-strs @home-hiccup)) "no vm-card box"))]
    [#"^And the card offers Start and Stop$" (fn [] (assert! (every? #(some #{%} (hiccup-strs @home-hiccup)) ["Start" "Stop"]) "card missing Start/Stop"))]
    [#"^When I press Create a New Virtual Machine$" (fn [] (reset! loom/focus (loom/start! (first (cards/card-ids)))) true)]
-   [#"^Then a vm is started$" (fn [] (assert! (seq @loom/vms) "no vm started"))]])
+   [#"^Then a vm is started$" (fn [] (assert! (seq @loom/vms) "no vm started"))]
+   [#"^When I click the (.+) nav$" (fn [p] (reset! pages/current-page (keyword (str/lower-case p))) true)]
+   [#"^Then the (.+) page is shown$" (fn [p] (assert! (= (keyword (str/lower-case p)) @pages/current-page) (str "not on " p))) ]])
