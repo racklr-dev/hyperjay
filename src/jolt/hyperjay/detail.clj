@@ -87,7 +87,7 @@
         [:row {:gap 6 :align :center}
          [:secondary {:text "Serial console attached"}]
          [:button {:label "Detach" :on-click #(reset! display-mode :gui)}]]
-        (do (loom/attach! id) [:label {:label (str "console: " (:name e) " — jolt-pty serial")})])
+        (do (loom/attach! id) [:label {:label (str "console: " (:name e) " — jolt-pty serial")}])]
        (and (= @display-mode :headless) (= st :running))
        nil   ; headless unmounts the viewport while the VM runs
        (= @display-mode :headless)
