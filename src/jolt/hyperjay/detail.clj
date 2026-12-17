@@ -3,6 +3,7 @@
 ;; side-panel with snapshot/drive lists. Snapshots panel toggled from toolbar.
 (ns jolt.hyperjay.detail
   (:require [jolt.hyperjay.vm :as loom]
+            [jolt.hyperjay.surface-cui :as sc]
             [jolt.hyperjay.surface :as surface]
             [jolt.hyperjay.pages :as pages]))
 
@@ -32,7 +33,7 @@
   (let [e (get @loom/vms id)]
     [:box {:width 500 :bg "#111827" :pad 8}
      (if (and e (= :running (:state e)) (:display e))
-       (or (surface/framebuffer id e) [:secondary {:text "console"}])
+       (or (when-let [s (sc/ascii-for id)] (do @loom/frame-tick [:label {:label s}])) [:secondary {:text "console"}])
        [:secondary {:text (str "console (" (name @display-mode) ")")}])]))
 
 (defn- side-panel [id]
