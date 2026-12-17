@@ -17,6 +17,7 @@
             [jolt.hyperjay.fleet-ui :as fleet-ui]
             [jolt.hyperjay.detail :as detail]
             [jolt.hyperjay.pages :as pages]
+            [jolt.hyperjay.tokens :as tok]
             [glimmer.ratom :as r]))
 
 (defn- state-color [state]
@@ -279,24 +280,42 @@
    [:button {:label "Server" :on-click #(reset! pages/current-page :server)}]
    [:button {:label "USB" :on-click #(reset! pages/current-page :usb)}]])
 
+(defn- fleet-sidebar []
+  [:vbox {:gap 4 :width 220 :pad 8}
+   [:label {:label "Fleet"}]
+   (into [:vbox {:gap 2}]
+         (map (fn [id]
+                (let [e (get @loom/vms id) st (:state e)]
+                  ^{:key id}
+                  [:row {:gap 6 :align :center}
+                   [:box {:width 8 :height 8 :radius 4
+                          :bg (case st :running (tok/colors :vm-running) :booting (tok/colors :vm-starting) :paused (tok/colors :vm-paused) :failed (tok/colors :vm-error) (tok/colors :vm-stopped))}]
+                   [:button {:label (str (:name e))
+                             :on-click #(reset! loom/focus id)}]]))
+              (keys @loom/vms)))
+   [:button {:label "+ New VM" :on-click #(wizard/open-modal!)}]])
+
 (defn bench
-  "The bench, fleet-first: the fleet list when nothing is focused; the focused
-  vm's workspace (framebuffer + inspector) when one is. Nav pages (Settings /
-  Server / USB) render over the fleet when selected."
+  "Master-detail: permanent fleet sidebar beside the focused vm's workspace or a
+  nav page. Nav pages render in the detail column; sidebar stays."
   []
-  (cond
-    (#{:settings :settings-system :settings-network :server :usb :gallery} @pages/current-page)
-    [:vbox {:spacing 8 :margin 8 :hexpand true}
-     (nav-bar)
-     [:button {:label "← Fleet" :on-click #(reset! pages/current-page :home)}]
-     (pages/page-view)]
-    (and @pages/fullscreen? @loom/focus)
-    (detail/detail-view @loom/focus)
-    @loom/focus
-    [:vbox {:spacing 8 :margin 8 :hexpand true}
-     (nav-bar)
-     [:button {:label "← Fleet" :on-click #(reset! loom/focus nil)}]
-     (detail/detail-view @loom/focus)]
-    :else
-    [:vbox {:spacing 8 :margin 8 :hexpand true}
-     (fleet-ui/fleet-view)]))
+  (let [content
+        (cond
+          (#{:settings :settings-system :settings-network :server :usb :gallery} @pages/current-page)
+          [:vbox {:spacing 8 :margin 8 :hexpand true}
+           (nav-bar)
+           (pages/page-view)]
+          (and @pages/fullscreen? @loom/focus)
+          (detail/detail-view @loom/focus)
+          @loom/focus
+          [:vbox {:spacing 8 :margin 8 :hexpand true}
+           (nav-bar)
+           (detail/detail-view @loom/focus)]
+          :else
+          [:vbox {:spacing 8 :margin 8 :hexpand true}
+           [:secondary {:text "Select or create a VM."}]])]
+    (if @pages/fullscreen?
+      content
+      [:row {:gap 8 :margin 8 :hexpand true}
+       (fleet-sidebar)
+       content])))
