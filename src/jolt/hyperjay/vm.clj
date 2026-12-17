@@ -133,7 +133,7 @@
                                     :known (cards/card-ids)}))))
 
 (defn pause!
-  "Pause a running vm (suspend); state :paused. jolt-microvm has no pause yet, so this is a state transition until the lib gains one."
+  "Pause a running vm; state :paused. libkrun exposes no suspend primitive, so this is a state transition (the vm keeps running under libkrun) until the lib gains one."
   [id]
   (when (get @vms id) (set-state! id :state :paused)))
 
