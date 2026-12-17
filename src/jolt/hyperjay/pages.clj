@@ -1,7 +1,8 @@
 ;; jolt.hyperjay.pages — the nav-selected pages: Settings and Server, 1:1 with
 ;; spec/utm-ux-cui-spec.md. current-page atom selects which page renders.
 (ns jolt.hyperjay.pages
-  (:require [glimmer.ratom :as r]))
+  (:require [glimmer.ratom :as r]
+            [clojure.string :as str]))
 
 (defonce current-page (r/atom :home))
 
@@ -45,6 +46,21 @@
    [:secondary {:text "No USB devices attached."}]
    [:button {:label "Attach USB…"}]])
 
+(defn- gallery-view []
+  [:vbox {:gap 16 :pad 24 :hexpand true}
+   [:label {:label "Gallery"}]
+   [:secondary {:text "Pick an OS to create a VM."}]
+   [:row {:gap 12 :wrap true}
+    (for [[os name colour] [["windows" "Windows" "#0078d4"]
+                            ["linux" "Linux" "#33cc44"]
+                            ["macos" "macOS" "#555555"]]]
+      ^{:key os}
+      [:card
+       [:label {:label name}]
+       [:box {:width 40 :height 40 :radius 8 :bg colour :align :center :justify :center}
+        [:label {:label (str/upper-case (subs os 0 1))}]]
+       [:badge {:text "VM"}]])]])
+
 (defn page-view []
   (case @current-page
     :settings (settings-view)
@@ -52,4 +68,5 @@
     :settings-network (settings-view)
     :server (server-view)
     :usb (usb-view)
+    :gallery (gallery-view)
     nil))
