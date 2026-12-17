@@ -27,7 +27,8 @@
         ;; bindings the embedded canvas uploads the guest framebuffer into.
         jolt-lang/glimmer-gl
         {:git/url "https://github.com/jolt-lang/glimmer-gl"
-         :git/sha "8e74cdf6da29e9f2a9f093c07cbd45a307b5101c"}}
+         :git/sha "8e74cdf6da29e9f2a9f093c07cbd45a307b5101c"}
+        instaparse/instaparse {:mvn/version "1.4.12"}}
 
  :tasks {gui        "jolt run -m jolt.hyperjay"
          cui        "jolt run -m jolt.hyperjay.main-cui"
