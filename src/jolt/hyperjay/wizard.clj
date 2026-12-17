@@ -168,14 +168,14 @@
                  :on-change #(swap! wizard assoc :tag-filter %)}]
         [:scrolled {:vexpand true :height-request 120}
          [:vbox {:spacing 1}
-          (for [t shown] [tag-row t])]]
+          (for [t shown] (tag-row t))]]
         (when (> (count matching) (count shown))
           [:button {:label (str "Show all " (count matching) " tags")
                     :hexpand true
                     :on-click #(swap! wizard assoc :tag-show-all true)}])])
      [:label {:markup [:b "Profile"]}]
      [:vbox {:spacing 1}
-      (for [pid (cards/card-ids)] [profile-button pid])]
+      (for [pid (cards/card-ids)] (profile-button pid))]
      [:primary-button {:label (str "Weave " image)
                        :hexpand true
                        :sensitive (not= :loading status)
@@ -231,7 +231,7 @@
       ^{:key o}
       [:button {:label o :bg (when (= (str/lower-case o) (:os @wizard)) "#1f6feb")
                 :on-click #(swap! wizard assoc :os (str/lower-case o))}])] 
-   [wizard-pane]
+   (wizard-pane)
    [:label {:markup [:b "Storage"]}]
    [:row {:gap 6 :align :center}
     [:switch {:value (:storage? @wizard) :on-change #(swap! wizard assoc :storage? %)}]

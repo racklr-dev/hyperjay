@@ -40,7 +40,7 @@
    [:vbox {:gap 16 :pad 24 :hexpand true}
     [:row {:gap 8 :align :center}
      [:label {:label "Virtual Machines"}]
-     [:secondary {:text (str "VMs: " (count @loom/vms) " · disk free: " (int (/ (.getFreeSpace (java.io.File. "/")) 1073741824)) " GiB")}]
+     [:secondary {:text (str "VMs: " (count @loom/vms) " · cpu: " (.availableProcessors (Runtime/getRuntime)) " · ram free: " (int (/ (.freeMemory (Runtime/getRuntime)) 1048576)) " MiB")}]
      [:button {:label "Create a New Virtual Machine"
                :on-click #(let [vm (loom/start! (first (cards/card-ids)))]
                             (reset! loom/focus vm))}]]
