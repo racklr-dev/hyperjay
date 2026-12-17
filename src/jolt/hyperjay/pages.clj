@@ -4,6 +4,11 @@
 
 (defonce current-page (atom :home))
 
+;; Persisted VM defaults (B16): arch / cores / memory / network mode, editable
+;; on the Settings page and read by the create wizard when it builds a card.
+(defonce settings
+  (atom {:arch "aarch64" :cores "2" :memory "2048" :network "shared"}))
+
 (defn- settings-view []
   [:vbox {:gap 8 :pad 8}
    [:label {:label "Settings"}]
@@ -14,15 +19,15 @@
      :settings-system
      [:vbox {:gap 8}
       [:label {:label "Architecture"}]
-      [:secondary {:text "aarch64"}]
+      [:input {:id "arch" :value (:arch @settings) :on-change #(swap! settings assoc :arch %)}]
       [:label {:label "CPU Cores"}]
-      [:secondary {:text "2"}]
+      [:input {:id "cores" :value (:cores @settings) :on-change #(swap! settings assoc :cores %)}]
       [:label {:label "Memory (MB)"}]
-      [:secondary {:text "2048"}]]
+      [:input {:id "memory" :value (:memory @settings) :on-change #(swap! settings assoc :memory %)}]]
      :settings-network
      [:vbox {:gap 8}
       [:label {:label "Network mode"}]
-      [:secondary {:text "shared"}]
+      [:input {:id "network" :value (:network @settings) :on-change #(swap! settings assoc :network %)}]
       [:secondary {:text "The guest shares a VLAN with the host."}]]
      [:secondary {:text "select a tab"}])])
 
