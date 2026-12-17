@@ -234,7 +234,7 @@
    (wizard-pane)
    [:label {:markup [:b "Storage"]}]
    [:row {:gap 6 :align :center}
-    [:switch {:value (:storage? @wizard) :on-change #(swap! wizard assoc :storage? %)}]
+    [:switch {:checked (:storage? @wizard) :on-change #(swap! wizard assoc :storage? %)}]
     [:secondary {:text (if (:storage? @wizard) "Custom disk size/format" "Default disk image; created on first boot.")}]]
    (when (:storage? @wizard)
      [:slider {:min 512 :max 8192 :value 2048 :on-change #(swap! wizard assoc :storage-mib %)}])
@@ -244,7 +244,7 @@
            (map (fn [s] ^{:key (:path s)}
                  [:row {:gap 6 :align :center}
                   [:secondary {:text (:path s)}]
-                  [:checkbox {:value (:read-only? s) :on-change #(swap! wizard assoc :shares (mapv #(if (= (:path %) (:path s)) (assoc % :read-only? %) %) (:shares @wizard)))}]
+                  [:checkbox {:checked (:read-only? s) :on-change #(swap! wizard assoc :shares (mapv #(if (= (:path %) (:path s)) (assoc % :read-only? %) %) (:shares @wizard)))}]
                   [:button {:label "✕" :on-click #(swap! wizard assoc :shares (vec (remove #(= (:path %) (:path s)) (:shares @wizard))))}]])
                 (:shares @wizard)))
      [:secondary {:text "No directories shared by default."}])
