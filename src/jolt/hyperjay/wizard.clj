@@ -182,9 +182,15 @@
   on @wizard; this only records the window so it can be closed and released."
   (atom nil))
 
+(defonce open?
+  "Reactive flag: the bench renders the wizard inline when true. Works on the CUI
+  surface where surface/modal-open! is a no-op."
+  (r/atom false))
+
 (defn close-modal!
   "Close the wizard modal and release its mounted tree."
   []
+  (reset! open? false)
   (when-let [m @wizard-modal]
     (reset! wizard-modal nil)
     (surface/modal-close! m)))
@@ -209,6 +215,7 @@
   "Open the wizard as a windowed modal, transient for the application's active
   window (the bench, when its button opened it). No-op if already open."
   []
+  (reset! open? true)
   (when-not @wizard-modal
     (reset! wizard-modal
             (surface/modal-open! {:title "New from registry"
