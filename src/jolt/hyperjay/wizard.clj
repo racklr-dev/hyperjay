@@ -27,7 +27,9 @@
            :tags []
            :tag-filter ""         ; client-side filter over the fetched tags
            :tag-show-all false    ; cap the rendered tag list until asked
-           :profile :desktop-x11}))
+           :profile :desktop-x11
+           :name ""               ; the draft VM name; Save stays disabled while blank
+           :os nil}))             ; the chosen OS from the Gallery/OS section
 
 (defn- clean-registry
   "Map oci/parse-ref's registry API host back to the clean registry name."
@@ -200,16 +202,32 @@
   (atom :virtualize))
 
 (defn wizard-dialog
-  "The windowed modal body: the wizard pane plus a Cancel button to dismiss."
+  "The windowed modal body: name, mode, OS, the registry pane, storage/sharing,
+  then a name-gated Create."
   []
   [:vbox {:spacing 4 :margin 8 :width-request 400}
+   [:label {:markup [:b "Name"]}]
+   [:entry {:placeholder "VM name" :text (:name @wizard)
+            :on-change #(swap! wizard assoc :name %)}]
    [:row {:spacing 8}
-    [:button {:label "Virtualize" :on-click #(reset! wizard-mode :virtualize)}]
-    [:button {:label "Emulate" :on-click #(reset! wizard-mode :emulate)}]]
+    [:button {:label "Virtualize" :bg (when (= @wizard-mode :virtualize) "#1f6feb") :on-click #(reset! wizard-mode :virtualize)}]
+    [:button {:label "Emulate" :bg (when (= @wizard-mode :emulate) "#1f6feb") :on-click #(reset! wizard-mode :emulate)}]]
+   [:label {:markup [:b "Operating System"]}]
+   [:row {:spacing 4}
+    (for [o ["Windows" "Linux" "macOS"]]
+      ^{:key o}
+      [:button {:label o :bg (when (= (str/lower-case o) (:os @wizard)) "#1f6feb")
+                :on-click #(swap! wizard assoc :os (str/lower-case o))}])] 
    [wizard-pane]
-   [:button {:label "Cancel"
-             :hexpand true
-             :on-click #(close-modal!)}]])
+   [:label {:markup [:b "Storage"]}]
+   [:secondary {:text "Default disk image; created on first boot."}]
+   [:label {:markup [:b "Sharing"]}]
+   [:secondary {:text "No directories shared by default."}]
+   [:row {:spacing 8}
+    [:primary-button {:label "Create" :hexpand true
+                      :sensitive (seq (:name @wizard))
+                      :on-click #(start!)}]
+    [:button {:label "Cancel" :on-click #(close-modal!)}]]])
 
 (defn open-modal!
   "Open the wizard as a windowed modal, transient for the application's active

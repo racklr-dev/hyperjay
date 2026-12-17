@@ -2,7 +2,10 @@
 ;; spec/utm-ux-cui-spec.md. current-page atom selects which page renders.
 (ns jolt.hyperjay.pages
   (:require [glimmer.ratom :as r]
-            [clojure.string :as str]))
+            [clojure.string :as str]
+            [jolt.hyperjay.tokens :as tok]
+            [jolt.hyperjay.wizard :as wizard]
+            [jolt.hyperjay.vm :as loom]))
 
 (defonce current-page (r/atom :home))
 
@@ -13,17 +16,34 @@
 (defonce settings
   (atom {:arch "aarch64" :cores "2" :memory "2048" :network "shared"}))
 
+(defonce server
+  "UTM Server state: enabled flag and the read-only stream address."
+  (r/atom {:enabled false :address "https://host.local:32443"}))
+
+(def arch-options ["aarch64" "x86_64"])
+(def network-options ["shared" "bridged" "host"]) 
+
+(defn- enum-select [k opts]
+  [:row {:gap 4}
+   (for [o opts]
+     ^{:key o}
+     [:button {:label o :bg (when (= o (k @settings)) (tok/colors :accent))
+               :on-click #(swap! settings assoc k o)}])])
+
 (defn- settings-view []
   [:vbox {:gap 8 :pad 8}
    [:label {:label "Settings"}]
-   [:row {:gap 8}
-    [:button {:label "System" :on-click #(reset! current-page :settings-system)}]
-    [:button {:label "Network" :on-click #(reset! current-page :settings-network)}]]
+   [:row {:gap 4}
+    (for [t [:settings-system :settings-network :settings-storage :settings-sharing :settings-display :settings-advanced]]
+      ^{:key t}
+      [:button {:label (str/capitalize (second (str/split (name t) #"-")))
+                :bg (when (= @current-page t) (tok/colors :accent))
+                :on-click #(reset! current-page t)}])]
    (case @current-page
      :settings-system
      [:vbox {:gap 8}
       [:label {:label "Architecture"}]
-      [:input {:id "arch" :value (:arch @settings) :on-change #(swap! settings assoc :arch %)}]
+      (enum-select :arch arch-options)
       [:label {:label "CPU Cores"}]
       [:input {:id "cores" :value (:cores @settings) :on-change #(swap! settings assoc :cores %)}]
       [:label {:label "Memory (MB)"}]
@@ -31,22 +51,38 @@
      :settings-network
      [:vbox {:gap 8}
       [:label {:label "Network mode"}]
-      [:input {:id "network" :value (:network @settings) :on-change #(swap! settings assoc :network %)}]
-      [:secondary {:text "The guest shares a VLAN with the host."}]]
+      (enum-select :network network-options)
+      [:secondary {:text ({"shared" "The guest shares a VLAN with the host."
+                           "bridged" "The guest bridges onto the host network."
+                           "host" "The guest uses the host's network stack."} (:network @settings))}]]
+     :settings-storage
+     [:vbox {:gap 8} [:label {:label "Storage"}] [:secondary {:text "Default disk image settings."}]]
+     :settings-sharing
+     [:vbox {:gap 8} [:label {:label "Sharing"}] [:secondary {:text "Directory sharing defaults."}]]
+     :settings-display
+     [:vbox {:gap 8} [:label {:label "Display"}] [:secondary {:text "Default display output."}]]
+     :settings-advanced
+     [:vbox {:gap 8} [:label {:label "Advanced"}] [:secondary {:text "Advanced options."}]]
      [:secondary {:text "select a tab"}])])
 
 (defn- server-view []
   [:vbox {:gap 8 :pad 8}
    [:label {:label "UTM Server"}]
    [:secondary {:text "Stream QEMU-backed VMs to remote clients"}]
-   [:button {:label "Enable UTM Server"}]
-   [:secondary {:text "Enable UTM Server to allow remote clients to stream VMs."}]])
+   [:row {:gap 8}
+    [:button {:label (if (:enabled @server) "Disable UTM Server" "Enable UTM Server")
+              :on-click #(swap! server update :enabled not)}]
+    [:button {:label "Copy Address" :on-click #(nil)}]
+    (when (:enabled @server)
+      [:secondary {:text (str "Address: " (:address @server))}])]
+   (when-not (:enabled @server)
+     [:secondary {:text "Enable UTM Server to allow remote clients to stream VMs."}])])
 
 (defn- usb-view []
   [:vbox {:gap 8 :pad 8}
    [:label {:label "USB Devices"}]
    [:secondary {:text "No USB devices attached."}]
-   [:button {:label "Attach USB…"}]])
+   [:button {:label "Attach USB…" :on-click #(nil)}]])
 
 (defn- gallery-view []
   [:vbox {:gap 16 :pad 24 :hexpand true}
@@ -58,6 +94,7 @@
                             ["macos" "macOS" "#555555"]]]
       ^{:key os}
       [:card
+       {:on-click #(wizard/open-modal!)}
        [:label {:label name}]
        [:box {:width 40 :height 40 :radius 8 :bg colour :align :center :justify :center}
         [:label {:label (str/upper-case (subs os 0 1))}]]

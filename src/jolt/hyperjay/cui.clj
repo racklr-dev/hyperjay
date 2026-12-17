@@ -23,12 +23,18 @@
 (defn- str-ptr [x] (impl/str-ptr x))
 
 (defn- box-props
-  "GTK :spacing/:margin -> CUI :gap/:pad; drop every other layout prop."
+  "GTK :spacing/:margin -> CUI :gap/:pad; pass colour/radius/alignment through."
   [p]
   (cond-> {}
     (contains? p :spacing) (assoc :gap (:spacing p))
     (contains? p :margin)  (assoc :pad (:margin p))
-    (contains? p :width)   (assoc :width (:width p))))
+    (contains? p :width)   (assoc :width (:width p))
+    (contains? p :height)  (assoc :height (:height p))
+    (contains? p :bg)      (assoc :bg (:bg p))
+    (contains? p :radius)  (assoc :radius (:radius p))
+    (contains? p :align)   (assoc :align (:align p))
+    (contains? p :justify) (assoc :justify (:justify p))
+    (contains? p :wrap)    (assoc :wrap (:wrap p))))
 
 (defn- box-spec [begin-fn]
   {:kind :container
