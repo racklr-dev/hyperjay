@@ -297,5 +297,4 @@
      (detail/detail-view @loom/focus)]
     :else
     [:vbox {:spacing 8 :margin 8 :hexpand true}
-     (nav-bar)
      (fleet-ui/fleet-view)]))
