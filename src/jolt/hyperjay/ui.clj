@@ -287,15 +287,15 @@
   (cond
     (#{:settings :settings-system :settings-network :server :usb} @pages/current-page)
     [:vbox {:spacing 8 :margin 8 :hexpand true}
-     [nav-bar]
+     (nav-bar)
      [:button {:label "← Fleet" :on-click #(reset! pages/current-page :home)}]
-     [pages/page-view]]
+     (pages/page-view)]
     @loom/focus
     [:vbox {:spacing 8 :margin 8 :hexpand true}
-     [nav-bar]
+     (nav-bar)
      [:button {:label "← Fleet" :on-click #(reset! loom/focus nil)}]
-     [detail/detail-view @loom/focus]]
+     (detail/detail-view @loom/focus)]
     :else
     [:vbox {:spacing 8 :margin 8 :hexpand true}
-     [nav-bar]
-     [fleet-ui/fleet-view]]))
+     (nav-bar)
+     (fleet-ui/fleet-view)]))
