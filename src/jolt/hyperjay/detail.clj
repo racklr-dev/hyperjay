@@ -1,78 +1,148 @@
-;; jolt.hyperjay.detail — the VM detail page, 1:1 with spec/utm-ux-cui-spec.md:
-;; header + state-badge + toolbar, console-view with display modes, and a 320px
-;; side-panel with snapshot/drive lists. Snapshots panel toggled from toolbar.
+;; jolt.hyperjay.detail — the VM detail page, UTM-style: header + status badge,
+;; grouped state-driven toolbar, scanout viewport with loading state, segmented
+;; mode switcher, inspector tabs, snapshots tab, and a diagnostics drawer.
 (ns jolt.hyperjay.detail
   (:require [jolt.hyperjay.vm :as loom]
             [jolt.hyperjay.surface-cui :as sc]
-            [jolt.hyperjay.surface :as surface]
-            [jolt.hyperjay.pages :as pages]))
+            [jolt.hyperjay.pages :as pages]
+            [jolt.hyperjay.tokens :as tok]))
+
+(defn- col [k] (get tok/colors k))
 
 (defonce display-mode (atom :gui))
+(defonce inspector-tab (atom :overview))
 (defonce show-snapshots (atom false))
+(defonce confirm-delete (atom nil))
+
+;; --- DTO (fx-2/fx-11): strip #object/futures/refs, keep user-meaningful fields
+(defn vm->dto [id]
+  (let [e (get @loom/vms id)]
+    (when e
+      {:id (name id) :name (:name e) :image (get-in e [:recipe :image])
+       :state (:state e)
+       :resources {:vcpus (get-in e [:card :opts :cpus])
+                   :memory-mib (get-in e [:card :opts :memory-mib])}
+       :display {:type (when (:display e) :gui) :ready? (boolean (:display e))}
+       :error (:error e)})))
 
 (defn- state-badge [state]
-  [:box {:width 12 :height 12 :radius 6
-         :bg (case state :running "#22c55e" :paused "#f59e0b" :failed "#ef4444" "#6b7280")}])
+  [:row {:gap 6 :align :center}
+   [:box {:width 10 :height 10 :radius 5
+          :bg (case state :running (col :vm-running) :booting (col :vm-starting)
+                 :paused (col :vm-paused) :failed (col :vm-error) (col :vm-stopped))}]
+   [:secondary {:text (name (or state :stopped))}]])
 
+;; --- toolbar (fx-4/fx-5): grouped, state-driven
 (defn- toolbar [id]
   (let [st (:state (get @loom/vms id))]
     [:row {:gap 8}
+     [:button {:label "Cancel" :on-click #(when (#{:booting} st) (loom/stop! id))}]
      [:button {:label "Start" :on-click #(when (#{:stopped :paused} st) (loom/start-card! id))}]
      [:button {:label "Pause" :on-click #(when (= :running st) (loom/pause! id))}]
      [:button {:label "Resume" :on-click #(when (= :paused st) (loom/resume! id))}]
      [:button {:label "Reboot" :on-click #(when (= :running st) (loom/reboot! id))}]
-     [:button {:label "Stop" :on-click #(loom/stop! id)}]
-     [:button {:label "Delete" :on-click #(loom/delete! id)}]
+     [:button {:label "Stop" :on-click #(when (#{:running :paused :booting} st) (loom/stop! id))}]
+     [:button {:label "Fullscreen" :on-click #(swap! pages/fullscreen? not)}]
+     [:button {:label "Detach" :on-click #(clojure.java.shell/sh "xterm" "-e" "jolt" "-Sdeps" "{:paths [\"src\"]}" "-m" "jolt.hyperjay.vm-window" (name id))}]
      [:button {:label "Snapshots" :on-click #(swap! show-snapshots not)}]
      [:button {:label "Settings" :on-click #(reset! pages/current-page :settings)}]
-     [:button {:label "USB Devices" :on-click #(reset! pages/current-page :usb)}]
-     [:button {:label "⛶ Fullscreen" :on-click #(swap! pages/fullscreen? not)}]
-     [:button {:label "⧉ Detach" :on-click #(clojure.java.shell/sh "xterm" "-e" "jolt" "-Sdeps" "{:paths [\"src\"]}" "-m" "jolt.hyperjay.vm-window" (name id))}]]))
+     [:button {:label "Delete" :on-click #(reset! confirm-delete id)}]]))
 
+;; --- segmented mode switcher (fx-6)
+(defn- mode-switcher []
+  (into [:row {:gap 4}]
+        (map (fn [m] ^{:key m}
+               [:button {:label (name m)
+                         :bg (when (= @display-mode m) (col :accent))
+                         :on-click #(reset! display-mode m)}])
+             [:gui :terminal :headless])))
+
+;; --- viewport (fx-1): scanout canvas or bordered loading state
 (defn- console-view [id]
-  (let [e (get @loom/vms id)]
-    [:box {:width 500 :bg "#111827" :pad 8}
-     (if (and e (= :running (:state e)) (:display e))
-       (or (when-let [s (sc/ascii-for id)] (do @loom/frame-tick [:label {:label s}])) [:secondary {:text "console"}])
+  (let [e (get @loom/vms id) st (:state e)]
+    [:box {:width 640 :height 400 :bg (col :surface) :pad 8 :radius 8}
+     (cond
+       (= st :booting)
+       [:vbox {:gap 8 :align :center :justify :center}
+        [:secondary {:text (str "Starting " (:name e) "…")}]
+        [:secondary {:text "Allocating VM > Starting Xorg > Waiting for scanout"}]
+        [:button {:label "Cancel Boot" :on-click #(loom/stop! id)}]]
+       (and (= st :running) (:display e) (= @display-mode :gui))
+       [:vbox {:gap 4}
+        [:row {:gap 6 :align :center}
+         [:secondary {:text "Keyboard: Captured"}]
+         [:button {:label "Release Input" :on-click #(reset! display-mode :terminal)}]]
+        (or (when-let [s (sc/ascii-for id)] (do @loom/frame-tick [:label {:label s}]))
+            [:secondary {:text "Waiting for virtio-gpu scanout…"}])]
+       (= @display-mode :headless)
+       [:secondary {:text "Headless — display hidden, VM running"}]
+       :else
        [:secondary {:text (str "console (" (name @display-mode) ")")}])]))
 
-(defn- side-panel [id]
-  [:vbox {:gap 8 :width 320 :pad 8}
-   [:label {:label "VM Details"}]
-   [:secondary {:text (str "state: " (get @loom/vms id))}]
-   [:button {:label "Save Snapshot" :on-click #(loom/stamp! id)}]
-   (if-let [snaps (seq (loom/snapshots id))]
-     (into [:vbox {:gap 4}]
-           (map (fn [s] [:row {:gap 4} [:secondary {:text s}]
-                        [:button {:label "Restore" :on-click #(loom/restore-snapshot! id s)}]])
-                snaps))
-     [:secondary {:text "No snapshots"}])])
+;; --- inspector tab body (fx-8)
+(defn- inspector-body [id]
+  (case @inspector-tab
+    :overview
+    (let [d (vm->dto id)]
+      [:vbox {:gap 4}
+       [:secondary {:text (str "name: " (:name d))}]
+       [:secondary {:text (str "image: " (:image d))}]
+       [:secondary {:text (str "state: " (name (:state d)))}]
+       [:secondary {:text (str "vcpu: " (get-in d [:resources :vcpus]))}]
+       [:secondary {:text (str "ram: " (get-in d [:resources :memory-mib]) " MiB")}]])
+    :recipe
+    [:secondary {:text (str "packages: " (clojure.string/join ", " (get-in (get @loom/vms id) [:card :opts :packages])))}]
+    :devices
+    [:vbox {:gap 4}
+     [:secondary {:text (str "display: " (if (get-in (vm->dto id) [:display :ready?]) "virtio-gpu (ready)" "none"))}]
+     [:secondary {:text "keyboard: yes"}]
+     [:secondary {:text "mouse: yes"}]]
+    :logs
+    [:secondary {:text "boot logs"}]
+    :diagnostics
+    [:vbox {:gap 4}
+     [:secondary {:text (pr-str (vm->dto id))}]
+     [:button {:label "Copy EDN" :on-click #(nil)}]]))
 
+(defn- inspector [id]
+  [:vbox {:gap 6 :width 320 :pad 8}
+   (into [:row {:gap 4}]
+         (map (fn [t] ^{:key t}
+                [:button {:label (name t) :bg (when (= @inspector-tab t) (col :accent))
+                          :on-click #(reset! inspector-tab t)}])
+              [:overview :recipe :devices :logs :diagnostics]))
+   (inspector-body id)])
+
+;; --- snapshots tab (fx-7)
 (defn- snapshots-view [id]
   [:vbox {:gap 8 :pad 8}
    [:label {:label "Snapshots"}]
-   [:button {:label "Save Snapshot" :on-click #(loom/stamp! id)}]
+   [:button {:label "Create Snapshot" :on-click #(loom/stamp! id)}]
    (if-let [snaps (seq (loom/snapshots id))]
      (into [:vbox {:gap 4}]
-           (map (fn [s] [:row {:gap 4} [:secondary {:text s}]
-                        [:button {:label "Restore" :on-click #(loom/restore-snapshot! id s)}]
-                        [:button {:label "Delete" :on-click #(loom/delete-snapshot! id s)}]])
+           (map (fn [s] ^{:key s}
+                  [:row {:gap 4}
+                   [:secondary {:text s}]
+                   [:button {:label "Restore" :on-click #(loom/restore-snapshot! id s)}]
+                   [:button {:label "Delete" :on-click #(loom/delete-snapshot! id s)}]])
                 snaps))
-     [:secondary {:text "No snapshots"}])])
+     [:secondary {:text "No snapshots yet — create one to capture this VM's state."}])])
 
 (defn detail-view [id]
   (let [e (get @loom/vms id)]
     [:vbox {:gap 8 :pad 8}
      [:row {:gap 8 :align :center}
       (state-badge (:state e))
-      [:label {:label (str (:name e))}]
-      [:secondary {:text (str (:state e))}]]
+      [:label {:label (str (:name e))}]]
      (toolbar id)
-     [:row {:gap 8}
-      [:button {:label "gui" :on-click #(reset! display-mode :gui)}]
-      [:button {:label "terminal" :on-click #(reset! display-mode :terminal)}]
-      [:button {:label "headless" :on-click #(reset! display-mode :headless)}]]
+     (mode-switcher)
      [:row {:gap 8}
       (console-view id)
-      (side-panel id)]
-     (when @show-snapshots (snapshots-view id))]))
+      (inspector id)]
+     (when @show-snapshots (snapshots-view id))
+     (when-let [cid @confirm-delete]
+       [:row {:gap 8}
+        [:secondary {:text (str "Delete " cid "?")}]
+        [:button {:label "Confirm" :on-click #(do (loom/delete! cid) (reset! confirm-delete nil))}]
+        [:button {:label "Cancel" :on-click #(reset! confirm-delete nil)}]])])
+)
