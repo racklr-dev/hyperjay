@@ -38,10 +38,17 @@
    [:button {:label "Enable UTM Server"}]
    [:secondary {:text "Enable UTM Server to allow remote clients to stream VMs."}]])
 
+(defn- usb-view []
+  [:vbox {:gap 8 :pad 8}
+   [:label {:label "USB Devices"}]
+   [:secondary {:text "No USB devices attached."}]
+   [:button {:label "Attach USB…"}]])
+
 (defn page-view []
   (case @current-page
     :settings (settings-view)
     :settings-system (settings-view)
     :settings-network (settings-view)
     :server (server-view)
+    :usb (usb-view)
     nil))
