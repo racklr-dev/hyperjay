@@ -3,7 +3,8 @@
 ;; side-panel with snapshot/drive lists. Snapshots panel toggled from toolbar.
 (ns jolt.hyperjay.detail
   (:require [jolt.hyperjay.vm :as loom]
-            [jolt.hyperjay.surface :as surface]))
+            [jolt.hyperjay.surface :as surface]
+            [jolt.hyperjay.pages :as pages]))
 
 (defonce display-mode (atom :gui))
 (defonce show-snapshots (atom false))
@@ -22,8 +23,8 @@
      [:button {:label "Stop" :on-click #(loom/stop! id)}]
      [:button {:label "Delete" :on-click #(loom/delete! id)}]
      [:button {:label "Snapshots" :on-click #(swap! show-snapshots not)}]
-     [:button {:label "Settings"}]
-     [:button {:label "USB Devices"}]]))
+     [:button {:label "Settings" :on-click #(reset! pages/current-page :settings)}]
+     [:button {:label "USB Devices" :on-click #(reset! pages/current-page :usb)}]]))
 
 (defn- console-view [id]
   (let [e (get @loom/vms id)]
