@@ -1,8 +1,9 @@
 ;; jolt.hyperjay.pages — the nav-selected pages: Settings and Server, 1:1 with
 ;; spec/utm-ux-cui-spec.md. current-page atom selects which page renders.
-(ns jolt.hyperjay.pages)
+(ns jolt.hyperjay.pages
+  (:require [glimmer.ratom :as r]))
 
-(defonce current-page (atom :home))
+(defonce current-page (r/atom :home))
 
 ;; Persisted VM defaults (B16): arch / cores / memory / network mode, editable
 ;; on the Settings page and read by the create wizard when it builds a card.
