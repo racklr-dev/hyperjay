@@ -285,7 +285,7 @@
   Server / USB) render over the fleet when selected."
   []
   (cond
-    (#{:settings :settings-system :settings-network :server :usb} @pages/current-page)
+    (#{:settings :settings-system :settings-network :server :usb :gallery} @pages/current-page)
     [:vbox {:spacing 8 :margin 8 :hexpand true}
      (nav-bar)
      [:button {:label "← Fleet" :on-click #(reset! pages/current-page :home)}]
