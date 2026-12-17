@@ -14,6 +14,7 @@
 (defonce inspector-tab (atom :overview))
 (defonce show-snapshots (atom false))
 (defonce confirm-delete (atom nil))
+(defonce input-captured? (atom true))   ; cr-8: explicit input-capture state
 (sc/add-escape-handler! #(reset! confirm-delete nil))
 
 ;; --- DTO (fx-2/fx-11): strip #object/futures/refs, keep user-meaningful fields
@@ -77,9 +78,9 @@
        (and (= st :running) (:display e) (= @display-mode :gui))
        [:vbox {:gap 4}
         [:row {:gap 6 :align :center}
-         [:secondary {:text "Keyboard: Captured"}]
+         [:badge {:label (if @input-captured? "Input captured" "Input released")}]
          (when md [:secondary {:text "multi-display"}])
-         [:button {:label "Release Input" :on-click #(reset! display-mode :terminal)}]]
+         [:button {:label "Release Input" :on-click #(do (reset! input-captured? false) (reset! display-mode :terminal))}]]
         (or (when-let [s (sc/ascii-for id)] (do @loom/frame-tick [:label {:label s}]))
             [:secondary {:text "Waiting for virtio-gpu scanout…"}])]
        (= @display-mode :terminal)
@@ -119,7 +120,12 @@
             (cons [:secondary {:text (if (seq disks) (str (count disks) " drive(s)") "No drives attached.")}]
                   (map (fn [d] ^{:key (str d)} [:row {:gap 4} [:secondary {:text (str d)}] [:button {:label "Remove" :on-click #(nil)}]]) disks))))
     :logs
-    [:secondary {:text "boot logs"}]
+    (let [p (str (System/getProperty "user.home") "/.cache/faraday/boot.log")
+          txt (try (clojure.string/join "\n" (take 20 (reverse (clojure.string/split-lines (slurp p)))))
+                   (catch Exception _ "(no boot log yet)"))]
+      [:vbox {:gap 4}
+       [:secondary {:text (str "log: " p)}]
+       [:label {:label txt :wrap true}]])
     :diagnostics
     [:vbox {:gap 4}
      [:secondary {:text (pr-str (vm->dto id))}]
