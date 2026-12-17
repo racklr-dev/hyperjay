@@ -29,7 +29,9 @@
            :tag-show-all false    ; cap the rendered tag list until asked
            :profile :desktop-x11
            :name ""               ; the draft VM name; Save stays disabled while blank
-           :os nil}))             ; the chosen OS from the Gallery/OS section
+           :os nil
+           :storage? false
+           :shares []}))             ; the chosen OS from the Gallery/OS section
 
 (defn- clean-registry
   "Map oci/parse-ref's registry API host back to the clean registry name."
@@ -153,6 +155,7 @@
                         :loaded "Reload tags"
                         :error "Retry")
                :hexpand true
+               :sensitive (not= :loading status)
                :on-click #(load-tags!)}]
      (when (= :error status)
        [:label {:markup [:span {:foreground "#f85149"} (str "error: " error)]
@@ -220,12 +223,25 @@
                 :on-click #(swap! wizard assoc :os (str/lower-case o))}])] 
    [wizard-pane]
    [:label {:markup [:b "Storage"]}]
-   [:secondary {:text "Default disk image; created on first boot."}]
+   [:row {:gap 6 :align :center}
+    [:switch {:value (:storage? @wizard) :on-change #(swap! wizard assoc :storage? %)}]
+    [:secondary {:text (if (:storage? @wizard) "Custom disk size/format" "Default disk image; created on first boot.")}]]
+   (when (:storage? @wizard)
+     [:slider {:min 512 :max 8192 :value 2048 :on-change #(swap! wizard assoc :storage-mib %)}])
    [:label {:markup [:b "Sharing"]}]
-   [:secondary {:text "No directories shared by default."}]
+   (if (seq (:shares @wizard))
+     (into [:vbox {:gap 2}]
+           (map (fn [s] ^{:key (:path s)}
+                 [:row {:gap 6 :align :center}
+                  [:secondary {:text (:path s)}]
+                  [:checkbox {:value (:read-only? s) :on-change #(swap! wizard assoc :shares (mapv #(if (= (:path %) (:path s)) (assoc % :read-only? %) %) (:shares @wizard)))}]
+                  [:button {:label "✕" :on-click #(swap! wizard assoc :shares (vec (remove #(= (:path %) (:path s)) (:shares @wizard))))}]])
+                (:shares @wizard)))
+     [:secondary {:text "No directories shared by default."}])
+   [:button {:label "+ Add folder" :on-click #(swap! wizard assoc :shares (conj (:shares @wizard) {:path "~" :read-only? true}))}]
    [:row {:spacing 8}
     [:primary-button {:label "Create" :hexpand true
-                      :sensitive (seq (:name @wizard))
+                      :sensitive (and (seq (:name @wizard)) (seq (:image @wizard)) (not= :loading (:status @wizard)))
                       :on-click #(start!)}]
     [:button {:label "Cancel" :on-click #(close-modal!)}]]])
 
