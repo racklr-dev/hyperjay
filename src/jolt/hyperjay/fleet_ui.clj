@@ -24,7 +24,8 @@
     [:label {:label (str (:name e))}]
     [:secondary {:text (name (:state e))}]]
    [:button {:label "Start" :on-click #(reset! loom/focus id)}]
-   [:button {:label "Stop" :on-click #(loom/stop! id)}]])
+   [:button {:label "Stop" :on-click #(loom/stop! id)}]
+   [:button {:label "Delete" :on-click #(loom/delete! id)}]])
 
 (defn fleet-view
   "The Home page per spec: nav, header, then empty-state or the vm grid."
