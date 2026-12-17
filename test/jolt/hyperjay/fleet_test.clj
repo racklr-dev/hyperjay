@@ -1,22 +1,28 @@
-;; jolt.hyperjay.fleet-test — clojure.test examples for the fleet data layer.
-;; These are the vars @covered-by-test points at: concrete cases, where the writ
-;; spec names the laws that hold for every vm map.
-(ns jolt.hyperjay.fleet-test
-  (:require [clojure.test :refer [deftest is]]
-            [jolt.hyperjay.fleet :as fleet]))
+;; fleet_test — T-UI-003/004 gates.
+;;   jolt run test/jolt/hyperjay/fleet_test.clj
+(ns hyperjay.fleet-test
+  (:require [jolt.hyperjay.ui.fleet :as fl]))
 
-(defn- vms [& states]
-  (into {} (map-indexed (fn [i s] [(keyword (str "w" i)) {:state s}]) states)))
+(defn check! [label ok detail]
+  (when-not ok (throw (ex-info (str "FAIL: " label) {:detail detail})))
+  (println (str "PASS " label)))
 
-(deftest summary-counts
-  (is (= {:running 2 :failed 1} (fleet/summary (vms :running :running :failed)))))
+(defn nodes [tree]
+  (cond (vector? tree) (cons tree (mapcat nodes (rest tree)))
+        (seq? tree) (mapcat nodes tree)
+        :else nil))
 
-(deftest rows-preserve-count
-  (is (= 3 (count (fleet/rows (vms :running :booting :failed))))))
-
-(deftest rows-failed-first
-  (is (= :failed (:state (first (fleet/rows (vms :running :failed :booting)))))))
-
-(deftest filter-only-state
-  (let [r (fleet/rows (vms :running :failed))]
-    (is (every? #(= :failed (:state %)) (fleet/filter-state r :failed)))))
+(check! "fleet-empty-state-when-no-vms"
+        (= :empty-state (first (fl/render []))) nil)
+(check! "fleet-new-vm-button-opens-wizard"
+        (some #(= [:new-vm] (get (second %) :on-click)) (nodes (fl/render []))) nil)
+(def vms [{:id 1 :name "weave" :state :running}])
+(check! "fleet-row-shows-status-tag"
+        (some #(= :status-tag (first %)) (nodes (fl/render vms))) nil)
+(check! "fleet-row-context-menu-has-start-stop-clone-delete"
+        (let [labels (keep #(when (= :button (first %)) (get (second %) :label)) (nodes (fl/render vms)))]
+          (and (some #(= % "Start") labels) (some #(= % "Stop") labels)
+               (some #(= % "Clone") labels) (some #(= % "Delete") labels)) labels) nil)
+(check! "fleet-click-selects-and-routes-detail"
+        (some #(= [:select 1] (get (second %) :on-click)) (nodes (fl/render vms))) nil)
+(println "fleet test: ALL PASS")

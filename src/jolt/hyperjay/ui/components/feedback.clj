@@ -13,3 +13,5 @@
    [:button {:label "Confirm" :on-click on-confirm}]
    [:button {:label "Cancel" :on-click on-cancel}]])
 (defn progress [pct] [:progress {:value pct}])
+(defn dropzone-here [disk] [:dropzone {:disk disk}])
+(defn filepicker-here [] [:file-picker])
