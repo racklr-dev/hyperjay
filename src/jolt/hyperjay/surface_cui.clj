@@ -65,13 +65,7 @@
   and forward CUI input to the guest. Re-created per frame — CUI copies on
   create and has no update path."
   (fn [ui]
-    ;; Guest input flows when the detail console is the focused view (loom/focus)
-    ;; and no sidebar text editor has grabbed the keyboard (cui_wants_keyboard).
-    (let [console? (= vm-id @loom/focus)]
-      (when (or console? (raw/cui_wants_keyboard ui))
-        (poll-keys! ui vm-id))
-      (when (or console? (raw/cui_wants_mouse ui))
-        (poll-mouse! ui vm-id)))
+    ;; Draw the latest frame FIRST so a bad input poll can never blank the screen.
     (when-let [{:keys [width height bytes]} (read-frame vm-id)]
       (let [n (alength bytes)
             ptr (ffi/alloc n)]
@@ -80,7 +74,14 @@
           (when-not (ffi/null? tex)
             (raw/cui_image_ex ui tex ffi/null)
             (raw/cui_image_destroy ui tex)))
-        (ffi/free ptr)))))
+        (ffi/free ptr)))
+    ;; Guest input flows when the detail console is focused (loom/focus) and no
+    ;; sidebar editor grabbed the keyboard; a throwing poll must not blank the screen.
+    (let [console? (= vm-id @loom/focus)]
+      (when (or console? (raw/cui_wants_keyboard ui))
+        (try (poll-keys! ui vm-id) (catch Exception _ nil)))
+      (when (or console? (raw/cui_wants_mouse ui))
+        (try (poll-mouse! ui vm-id) (catch Exception _ nil))))))
 
 (defn install! []
   (surface/install!
