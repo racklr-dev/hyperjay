@@ -8,6 +8,7 @@
   (:require [clojure.string :as str]
             [jolt.hyperjay.surface :as surface]
             [jolt.hyperjay.vm :as loom]
+            [jolt.hyperjay.wizard :as wizard]
             [jolt.framebuffer :as fb]
             [jolt.fs :as fs]
             [cui.raw :as raw]
@@ -29,6 +30,19 @@
 
 ;; per-vm input state for edge detection (press vs release, button vs no)
 (defonce ^:private input-state (atom {}))
+
+;; Escape (CUI key 3) press-edge: close the wizard modal and clear a pending
+;; delete confirm, so ui.md's "Escape closes dialogs" rule holds without a Cancel
+;; click. Runs every frame regardless of console focus.
+(defonce ^:private esc-down? (atom false))
+(defonce ^:private escape-handlers (atom []))
+(defn add-escape-handler! [f] (swap! escape-handlers conj f))
+(defn- poll-escape! [ui]
+  (let [down (raw/cui_key_down ui 3)]
+    (when (and down (not @esc-down?))
+      (when @wizard/open? (wizard/close-modal!))
+      (doseq [h @escape-handlers] (h)))
+    (reset! esc-down? down)))
 
 (defn- read-frame [vm-id]
   (when-let [path (get-in @loom/vms [vm-id :display :display-path])]
@@ -106,6 +120,7 @@
         (ffi/free ptr)))
     ;; Guest input flows when the detail console is focused (loom/focus) and no
     ;; sidebar editor grabbed the keyboard; a throwing poll must not blank the screen.
+    (poll-escape! ui)
     (let [console? (= vm-id @loom/focus)]
       (when (or console? (raw/cui_wants_keyboard ui))
         (try (poll-keys! ui vm-id) (catch Exception _ nil)))

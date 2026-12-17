@@ -10,9 +10,11 @@
 (defn- col [k] (get tok/colors k))
 
 (defonce display-mode (atom :gui))
+(defonce viewport-size (atom nil))   ; last onResize (w h), for multipleDisplays layout
 (defonce inspector-tab (atom :overview))
 (defonce show-snapshots (atom false))
 (defonce confirm-delete (atom nil))
+(sc/add-escape-handler! #(reset! confirm-delete nil))
 
 ;; --- DTO (fx-2/fx-11): strip #object/futures/refs, keep user-meaningful fields
 (defn vm->dto [id]
@@ -63,8 +65,9 @@
 
 ;; --- viewport (fx-1): scanout canvas or bordered loading state
 (defn- console-view [id]
-  (let [e (get @loom/vms id) st (:state e)]
-    [:box {:width 480 :height 400 :bg (col :surface) :pad 8 :radius 8}
+  (let [e (get @loom/vms id) st (:state e) md (boolean (:multiple-displays e))]
+    [:box {:width 480 :height 400 :bg (col :surface) :pad 8 :radius 8
+           :on-resize (fn [_area w h] (reset! viewport-size [w h]))}
      (cond
        (= st :booting)
        [:vbox {:gap 8 :align :center :justify :center}
@@ -75,11 +78,20 @@
        [:vbox {:gap 4}
         [:row {:gap 6 :align :center}
          [:secondary {:text "Keyboard: Captured"}]
+         (when md [:secondary {:text "multi-display"}])
          [:button {:label "Release Input" :on-click #(reset! display-mode :terminal)}]]
         (or (when-let [s (sc/ascii-for id)] (do @loom/frame-tick [:label {:label s}]))
             [:secondary {:text "Waiting for virtio-gpu scanout…"}])]
+       (= @display-mode :terminal)
+       [:vbox {:gap 4}
+        [:row {:gap 6 :align :center}
+         [:secondary {:text "Serial console attached"}]
+         [:button {:label "Detach" :on-click #(reset! display-mode :gui)}]]
+        (do (loom/attach! id) [:label {:label (str "console: " (:name e) " — jolt-pty serial")})])
+       (and (= @display-mode :headless) (= st :running))
+       nil   ; headless unmounts the viewport while the VM runs
        (= @display-mode :headless)
-       [:secondary {:text "Headless — display hidden, VM running"}]
+       [:secondary {:text "Headless — display hidden"}]
        :else
        [:secondary {:text (str "console (" (name @display-mode) ")")}])]))
 
