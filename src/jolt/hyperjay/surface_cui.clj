@@ -65,10 +65,13 @@
   and forward CUI input to the guest. Re-created per frame — CUI copies on
   create and has no update path."
   (fn [ui]
-    (when (raw/cui_wants_keyboard ui)
-      (poll-keys! ui vm-id))
-    (when (raw/cui_wants_mouse ui)
-      (poll-mouse! ui vm-id))
+    ;; Guest input flows when the detail console is the focused view (loom/focus)
+    ;; and no sidebar text editor has grabbed the keyboard (cui_wants_keyboard).
+    (let [console? (= vm-id @loom/focus)]
+      (when (or console? (raw/cui_wants_keyboard ui))
+        (poll-keys! ui vm-id))
+      (when (or console? (raw/cui_wants_mouse ui))
+        (poll-mouse! ui vm-id)))
     (when-let [{:keys [width height bytes]} (read-frame vm-id)]
       (let [n (alength bytes)
             ptr (ffi/alloc n)]
