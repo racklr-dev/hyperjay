@@ -290,6 +290,8 @@
      (nav-bar)
      [:button {:label "← Fleet" :on-click #(reset! pages/current-page :home)}]
      (pages/page-view)]
+    (and @pages/fullscreen? @loom/focus)
+    (detail/detail-view @loom/focus)
     @loom/focus
     [:vbox {:spacing 8 :margin 8 :hexpand true}
      (nav-bar)

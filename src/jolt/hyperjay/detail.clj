@@ -24,7 +24,8 @@
      [:button {:label "Delete" :on-click #(loom/delete! id)}]
      [:button {:label "Snapshots" :on-click #(swap! show-snapshots not)}]
      [:button {:label "Settings" :on-click #(reset! pages/current-page :settings)}]
-     [:button {:label "USB Devices" :on-click #(reset! pages/current-page :usb)}]]))
+     [:button {:label "USB Devices" :on-click #(reset! pages/current-page :usb)}]
+     [:button {:label "⛶ Fullscreen" :on-click #(swap! pages/fullscreen? not)}]]))
 
 (defn- console-view [id]
   (let [e (get @loom/vms id)]

@@ -6,6 +6,8 @@
 
 (defonce current-page (r/atom :home))
 
+(defonce fullscreen? (r/atom false))
+
 ;; Persisted VM defaults (B16): arch / cores / memory / network mode, editable
 ;; on the Settings page and read by the create wizard when it builds a card.
 (defonce settings
