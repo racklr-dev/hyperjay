@@ -29,7 +29,7 @@
                   (try (.println out (pr-str (eval (read-string l))))
                        (catch Throwable t (.println out (str "ERR " t)))))
                 (recur))))
-          (recur)))))
+          (recur))))))
 
 (defn -main [& _]
   (host/agent-threads-daemon!)
@@ -37,6 +37,6 @@
   (cui/install!)   ; register hyperjay's GTK tags on glimmer-cui
   (scui/install!)  ; CUI surface (embedded framebuffer texture)
   (try
-    (ui/run bench/bench :title "hyperjay — the loom" :width 1080 :height 680)
+    (ui/run bench/bench :title "hyperjay — the loom" :width 1080 :height 680 :theme :dark)
     (finally
       (loom/shutdown!))))
