@@ -54,7 +54,21 @@
     :desc "One xterm from the sandbox onto the host display over ssh -X"
     :packages ["xterm" "xauth" "font-noto" "font-misc-misc"]
     :opts {:memory-mib 512 :x11? true}
-    :finish (fn [v] (future (vm/x11-exec v "xterm")) nil)}})
+    :finish (fn [v] (future (vm/x11-exec v "xterm")) nil)}
+
+   :xfce
+   {:name "XFCE4 desktop"
+    :desc "Alpine XFCE4 on the host display over ssh -X; xdotool can drive it"
+    :packages (concat (desktop/profile :x11) ["xfce4" "xterm"])
+    :opts {:memory-mib 2048 :cpus 2 :x11? true}
+    :finish (fn [v] (future (vm/x11-exec v "startxfce4")) nil)}})
+
+(def easy-images
+  "Ten small, easy-to-use OCI images for the registry wizard. Each is a tiny
+  base you can boot and drive immediately."
+  ["alpine:3.20" "busybox:latest" "debian:bookworm-slim" "ubuntu:24.04"
+   "python:3.12-alpine" "node:20-alpine" "golang:1.23-alpine" "nginx:alpine"
+   "redis:7-alpine" "postgres:16-alpine"])
 
 (defn make-card
   "Build a card from a profile id and an image reference. The profile decides
