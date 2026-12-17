@@ -16,6 +16,7 @@
             [jolt.hyperjay.surface :as surface]  ; backend-neutral display/window facade
             [jolt.hyperjay.fleet-ui :as fleet-ui]
             [jolt.hyperjay.detail :as detail]
+            [jolt.hyperjay.pages :as pages]
             [glimmer.ratom :as r]))
 
 (defn- state-color [state]
@@ -273,11 +274,18 @@
 
 (defn bench
   "The bench, fleet-first: the fleet list when nothing is focused; the focused
-  vm's workspace (framebuffer + inspector) when one is."
+  vm's workspace (framebuffer + inspector) when one is. Nav pages (Settings /
+  Server / USB) render over the fleet when selected."
   []
-  (if @loom/focus
+  (cond
+    (#{:settings :settings-system :settings-network :server :usb} @pages/current-page)
     [:vbox {:spacing 8 :margin 8 :hexpand true}
-     [:button {:label "\u2190 Fleet" :on-click #(reset! loom/focus nil)}]
+     [:button {:label "← Fleet" :on-click #(reset! pages/current-page :home)}]
+     [pages/page-view]]
+    @loom/focus
+    [:vbox {:spacing 8 :margin 8 :hexpand true}
+     [:button {:label "← Fleet" :on-click #(reset! loom/focus nil)}]
      [detail/detail-view @loom/focus]]
+    :else
     [:vbox {:spacing 8 :margin 8 :hexpand true}
      [fleet-ui/fleet-view]]))
