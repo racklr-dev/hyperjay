@@ -5,7 +5,8 @@
 ;; keys). Input is gated on cui_wants_keyboard/cui_wants_mouse (CUI's global
 ;; focus/hover), so typing in the sidebar doesn't leak into the guest.
 (ns jolt.hyperjay.surface-cui
-  (:require [jolt.hyperjay.surface :as surface]
+  (:require [clojure.string :as str]
+            [jolt.hyperjay.surface :as surface]
             [jolt.hyperjay.vm :as loom]
             [jolt.framebuffer :as fb]
             [jolt.fs :as fs]
@@ -60,6 +61,26 @@
         (loom/send-mouse-event! vm-id {:type 1 :code b :value 0}))
       (swap! input-state assoc-in [vm-id :btn] btns))))
 
+(def ^:private ramp " .:-=+*#%@@")
+
+(defn- frame->ascii [width height bytes]
+  "Downsample an RGBA frame to a luminance ramp string so the OS screen is
+  visible as text where textures don't composite."
+  (let [cols (max 1 (min 110 (int (/ width 12))))
+        rows (max 1 (int (/ height 24)))
+        n-ramp (count ramp)]
+    (str/join "\n"
+      (for [y (range rows)]
+        (apply str
+          (for [x (range cols)]
+            (let [px (+ (* y 24 4 width) (* x 12 4))
+                  r (bit-and (aget bytes px) 0xff)
+                  g (bit-and (aget bytes (inc px)) 0xff)
+                  b (bit-and (aget bytes (+ px 2)) 0xff)
+                  lum (int (+ (* 0.3 r) (* 0.59 g) (* 0.11 b)))
+                  idx (min (dec n-ramp) (max 0 (int (/ (* lum n-ramp) 256))))]
+              (nth ramp idx))))))))
+
 (defn- framebuffer-render [vm-id]
   "The :cui/immediate render fn: draw the latest frame as a texture, then poll
   and forward CUI input to the guest. Re-created per frame — CUI copies on
@@ -67,6 +88,7 @@
   (fn [ui]
     ;; Draw the latest frame FIRST so a bad input poll can never blank the screen.
     (when-let [{:keys [width height bytes]} (read-frame vm-id)]
+      (raw/cui_label ui (frame->ascii width height bytes))
       (let [n (alength bytes)
             ptr (ffi/alloc n)]
         (ffi/write-array ptr bytes)
