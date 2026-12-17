@@ -31,7 +31,8 @@
            :name ""               ; the draft VM name; Save stays disabled while blank
            :os nil
            :storage? false
-           :shares []}))             ; the chosen OS from the Gallery/OS section
+           :shares []
+           :step 1}))             ; the chosen OS from the Gallery/OS section
 
 (defn- clean-registry
   "Map oci/parse-ref's registry API host back to the clean registry name."
@@ -209,6 +210,15 @@
   then a name-gated Create."
   []
   [:vbox {:spacing 4 :margin 8 :width-request 400}
+ (into [:row {:gap 4 :align :center}]
+       (map (fn [s] ^{:key s}
+              [:button {:label (str s)
+                        :bg (when (= s (:step @wizard)) "#1f6feb")
+                        :on-click #(swap! wizard assoc :step s)}])
+            [1 2 3 4 5]))
+ [:row {:gap 4}
+  [:button {:label "Back" :sensitive (> (:step @wizard) 1) :on-click #(swap! wizard update :step dec)}]
+  [:button {:label "Next" :sensitive (< (:step @wizard) 5) :on-click #(swap! wizard update :step inc)}]]
    [:label {:markup [:b "Name"]}]
    [:entry {:placeholder "VM name" :text (:name @wizard)
             :on-change #(swap! wizard assoc :name %)}]
