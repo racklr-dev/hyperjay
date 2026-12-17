@@ -3,7 +3,7 @@
 
 (defn table [headers rows]
   [:table {:headers headers}
-   (for [r rows] [:table-row {:cells r}])])
+   (for [r rows] [:table-row {} r])])
 
 (defn list-tree [nodes]
   [:source-list {:nodes nodes}])
@@ -24,3 +24,4 @@
    [:copy-button {:on-click on-copy}]])
 
 (defn status-tag [state] [:status-tag {:label (name state)}])
+(defn reorderable-here [shares] [:reorderable-list {:shares shares}])
