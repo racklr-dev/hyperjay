@@ -26,7 +26,7 @@
      [:button {:label "Settings" :on-click #(reset! pages/current-page :settings)}]
      [:button {:label "USB Devices" :on-click #(reset! pages/current-page :usb)}]
      [:button {:label "⛶ Fullscreen" :on-click #(swap! pages/fullscreen? not)}]
-     [:button {:label "⧉ Detach" :on-click #(clojure.java.shell/sh "xterm" "-e" "jolt" "-Sdeps" "{\:paths [\"src\"]}" "-m" "jolt.hyperjay.vm-window" (name id))}]]))
+     [:button {:label "⧉ Detach" :on-click #(clojure.java.shell/sh "xterm" "-e" "jolt" "-Sdeps" "{:paths [\"src\"]}" "-m" "jolt.hyperjay.vm-window" (name id))}]]))
 
 (defn- console-view [id]
   (let [e (get @loom/vms id)]
