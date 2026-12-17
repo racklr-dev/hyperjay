@@ -81,6 +81,13 @@
                   idx (min (dec n-ramp) (max 0 (int (/ (* lum n-ramp) 256))))]
               (nth ramp idx))))))))
 
+(defn ascii-for
+  "The latest frame of vm-id as a luminance-ramp string, for :label widgets
+  that headless captures. nil when no frame yet."
+  [vm-id]
+  (when-let [{:keys [width height bytes]} (read-frame vm-id)]
+    (frame->ascii width height bytes)))
+
 (defn- framebuffer-render [vm-id]
   "The :cui/immediate render fn: draw the latest frame as a texture, then poll
   and forward CUI input to the guest. Re-created per frame — CUI copies on

@@ -37,6 +37,13 @@
   here so display.clj and ui.clj can both read it without a dependency cycle."
   (r/atom nil))
 
+(defonce frame-tick
+  "Bumped by a background thread so the bench re-renders the framebuffer :label
+  as new frames land (headless captures :label, not :cui/immediate)."
+  (r/atom 0))
+
+(doto (future (loop [] (Thread/sleep 500) (swap! frame-tick inc) (recur))))
+
 (defonce input-activity
   "uuid-id -> {:key N :mouse N :keyboard? bool :mouse? bool}. Live input
   telemetry: :key/:mouse bump on every send-key!/send-mouse-event!, and
