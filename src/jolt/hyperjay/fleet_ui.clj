@@ -14,7 +14,10 @@
 (defn- nav []
   [:vbox {:gap 4 :width 160 :pad 8}
    (for [i nav-items]
-     [:button {:label i :on-click #(reset! pages/current-page (keyword (str/lower-case i)))}])])
+     (let [k (keyword (str/lower-case i))]
+       [:button {:label i
+                 :bg (when (= @pages/current-page k) (tok/colors :accent))
+                 :on-click #(reset! pages/current-page k)}]))])
 
 (defn- vm-card [id e]
   [:box {:gap 8 :pad 8 :radius 12 :bg (tok/colors :surface-raised) :align :center}
@@ -23,7 +26,9 @@
    [:vbox {:gap 2}
     [:label {:label (str (:name e))}]
     [:secondary {:text (name (:state e))}]]
-   [:button {:label "Start" :on-click #(reset! loom/focus id)}]
+   [:button {:label "Start" :on-click #(do (if (= :paused (:state e)) (loom/resume! id) (loom/start-card! id)) (reset! loom/focus id))}]
+   [:button {:label "Pause" :on-click #(loom/pause! id)}]
+   [:button {:label "Open" :on-click #(reset! loom/focus id)}]
    [:button {:label "Stop" :on-click #(loom/stop! id)}]
    [:button {:label "Delete" :on-click #(loom/delete! id)}]])
 
@@ -42,6 +47,7 @@
       [:vbox {:gap 8 :align :center :justify :center :vexpand true}
        [:label {:label "No virtual machines yet"}]
        [:secondary {:text "Browse the UTM Gallery or create a new VM to get started"}]
+       [:button {:label "Browse UTM Gallery" :on-click #(reset! pages/current-page :gallery)}]
        [:button {:label "Create a New Virtual Machine"
                  :on-click #(let [vm (loom/start! (first (cards/card-ids)))]
                               (reset! loom/focus vm))}]]

@@ -26,27 +26,31 @@
        :error (:error e)})))
 
 (defn- state-badge [state]
-  [:row {:gap 6 :align :center}
+  [:row {:gap 6}
    [:box {:width 10 :height 10 :radius 5
           :bg (case state :running (col :vm-running) :booting (col :vm-starting)
-                 :paused (col :vm-paused) :failed (col :vm-error) (col :vm-stopped))}]
-   [:secondary {:text (name (or state :stopped))}]])
+                 :queued (col :vm-starting) :paused (col :vm-paused)
+                 :failed (col :vm-error) (col :vm-stopped))}]
+   [:secondary {:text (str " " (name (or state :stopped)))}]])
 
 ;; --- toolbar (fx-4/fx-5): grouped, state-driven
 (defn- toolbar [id]
-  (let [st (:state (get @loom/vms id))]
-    [:row {:gap 8}
-     [:button {:label "Cancel" :on-click #(when (#{:booting} st) (loom/stop! id))}]
-     [:button {:label "Start" :on-click #(when (#{:stopped :paused} st) (loom/start-card! id))}]
-     [:button {:label "Pause" :on-click #(when (= :running st) (loom/pause! id))}]
-     [:button {:label "Resume" :on-click #(when (= :paused st) (loom/resume! id))}]
-     [:button {:label "Reboot" :on-click #(when (= :running st) (loom/reboot! id))}]
-     [:button {:label "Stop" :on-click #(when (#{:running :paused :booting} st) (loom/stop! id))}]
-     [:button {:label "Fullscreen" :on-click #(swap! pages/fullscreen? not)}]
-     [:button {:label "Detach" :on-click #(clojure.java.shell/sh "xterm" "-e" "jolt" "-Sdeps" "{:paths [\"src\"]}" "-m" "jolt.hyperjay.vm-window" (name id))}]
-     [:button {:label "Snapshots" :on-click #(swap! show-snapshots not)}]
-     [:button {:label "Settings" :on-click #(reset! pages/current-page :settings)}]
-     [:button {:label "Delete" :on-click #(reset! confirm-delete id)}]]))
+  (let [st (:state (get @loom/vms id))
+        btn (fn [label preds action] (when (contains? preds st) [:button {:label label :on-click action}]))]
+    (into [:row {:gap 8}]
+          (remove nil?
+            [(btn "Cancel" #{:booting} #(loom/stop! id))
+             (btn "Start" #{:stopped :paused} #(loom/start-card! id))
+             (btn "Pause" #{:running} #(loom/pause! id))
+             (btn "Resume" #{:paused} #(loom/resume! id))
+             (btn "Reboot" #{:running} #(loom/reboot! id))
+             (btn "Stop" #{:running :paused :booting} #(loom/stop! id))
+             [:button {:label "Fullscreen" :on-click #(swap! pages/fullscreen? not)}]
+             [:button {:label "Detach" :on-click #(clojure.java.shell/sh "xterm" "-e" "jolt" "-Sdeps" "{:paths [\"src\"]}" "-m" "jolt.hyperjay.vm-window" (name id))}]
+             [:button {:label "Snapshots" :on-click #(swap! show-snapshots not)}]
+             [:button {:label "Settings" :on-click #(reset! pages/current-page :settings)}]
+             [:button {:label "USB" :on-click #(reset! pages/current-page :usb)}]
+             [:button {:label "Delete" :on-click #(reset! confirm-delete id)}]]))))
 
 ;; --- segmented mode switcher (fx-6)
 (defn- mode-switcher []
@@ -60,7 +64,7 @@
 ;; --- viewport (fx-1): scanout canvas or bordered loading state
 (defn- console-view [id]
   (let [e (get @loom/vms id) st (:state e)]
-    [:box {:width 640 :height 400 :bg (col :surface) :pad 8 :radius 8}
+    [:box {:width 480 :height 400 :bg (col :surface) :pad 8 :radius 8}
      (cond
        (= st :booting)
        [:vbox {:gap 8 :align :center :justify :center}
@@ -97,6 +101,11 @@
      [:secondary {:text (str "display: " (if (get-in (vm->dto id) [:display :ready?]) "virtio-gpu (ready)" "none"))}]
      [:secondary {:text "keyboard: yes"}]
      [:secondary {:text "mouse: yes"}]]
+    :drives
+    (let [disks (get-in (get @loom/vms id) [:card :opts :disks] [])]
+      (into [:vbox {:gap 4}]
+            (cons [:secondary {:text (if (seq disks) (str (count disks) " drive(s)") "No drives attached.")}]
+                  (map (fn [d] ^{:key (str d)} [:row {:gap 4} [:secondary {:text (str d)}] [:button {:label "Remove" :on-click #(nil)}]]) disks))))
     :logs
     [:secondary {:text "boot logs"}]
     :diagnostics
@@ -105,12 +114,13 @@
      [:button {:label "Copy EDN" :on-click #(nil)}]]))
 
 (defn- inspector [id]
-  [:vbox {:gap 6 :width 320 :pad 8}
+  [:vbox {:gap 6 :width 360 :pad 8}
    (into [:row {:gap 4}]
          (map (fn [t] ^{:key t}
-                [:button {:label (name t) :bg (when (= @inspector-tab t) (col :accent))
+                [:button {:label ({:overview "Info" :recipe "Recipe" :devices "Devs" :drives "Drives" :logs "Logs" :diagnostics "Diag"} t)
+                          :bg (when (= @inspector-tab t) (col :accent))
                           :on-click #(reset! inspector-tab t)}])
-              [:overview :recipe :devices :logs :diagnostics]))
+              [:overview :recipe :devices :drives :logs :diagnostics]))
    (inspector-body id)])
 
 ;; --- snapshots tab (fx-7)
@@ -124,6 +134,7 @@
                   [:row {:gap 4}
                    [:secondary {:text s}]
                    [:button {:label "Restore" :on-click #(loom/restore-snapshot! id s)}]
+                   [:button {:label "Rename" :on-click #(nil)}]
                    [:button {:label "Delete" :on-click #(loom/delete-snapshot! id s)}]])
                 snaps))
      [:secondary {:text "No snapshots yet — create one to capture this VM's state."}])])
@@ -131,9 +142,9 @@
 (defn detail-view [id]
   (let [e (get @loom/vms id)]
     [:vbox {:gap 8 :pad 8}
-     [:row {:gap 8 :align :center}
+     [:row {:gap 8}
       (state-badge (:state e))
-      [:label {:label (str (:name e))}]]
+      [:label {:label (str "   " (:name e))}]]
      (toolbar id)
      (mode-switcher)
      [:row {:gap 8}
@@ -142,7 +153,7 @@
      (when @show-snapshots (snapshots-view id))
      (when-let [cid @confirm-delete]
        [:row {:gap 8}
-        [:secondary {:text (str "Delete " cid "?")}]
+        [:secondary {:text (str "Delete " (:name (get @loom/vms cid)) "?")}]
         [:button {:label "Confirm" :on-click #(do (loom/delete! cid) (reset! confirm-delete nil))}]
         [:button {:label "Cancel" :on-click #(reset! confirm-delete nil)}]])])
 )
