@@ -58,7 +58,7 @@
             :on-change #(reset! wizard-name %)}]
    [:secondary {:text "Pick a card to start:"}]
    (for [id (cards/card-ids)]
-     [:button {:label (str "Weave " (:name (cards/card-by-id id)))
+     [:button {:label (str "+ " (:name (cards/card-by-id id)))
                :on-click #(let [n (or (seq @wizard-name) (:name (cards/card-by-id id)))
                                w (loom/start! id)]
                             (reset! loom/focus w)
