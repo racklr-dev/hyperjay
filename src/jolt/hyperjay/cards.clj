@@ -58,10 +58,10 @@
 
    :xfce
    {:name "XFCE4 desktop"
-    :desc "Alpine XFCE4 on the host display over ssh -X; xdotool can drive it"
-    :packages (concat (desktop/profile :x11) ["xfce4" "xterm"])
-    :opts {:memory-mib 2048 :cpus 2 :x11? true}
-    :finish (fn [v] (future (vm/x11-exec v "startxfce4")) nil)}})
+    :desc "Alpine XFCE4 on the virtio-gpu scanout; host mouse/keyboard drive it via virtio-input"
+    :packages (desktop/profile :xfce)
+    :opts {:memory-mib 2048 :cpus 2 :display true :keyboard true :mouse true}
+    :finish desktop/start-xfce!}})
 
 (def easy-images
   "Ten small, easy-to-use OCI images for the registry wizard. Each is a tiny
