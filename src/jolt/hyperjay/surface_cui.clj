@@ -5,7 +5,9 @@
 ;; keys). Input is gated on cui_wants_keyboard/cui_wants_mouse (CUI's global
 ;; focus/hover), so typing in the sidebar doesn't leak into the guest.
 (ns jolt.hyperjay.surface-cui
-  (:require [clojure.string :as str]
+  (:require [jolt.cuitty.caps :as caps]
+            [jolt.cuitty.surface :as csurf]
+            [clojure.string :as str]
             [jolt.hyperjay.surface :as surface]
             [jolt.hyperjay.vm :as loom]
             [jolt.hyperjay.wizard :as wizard]
@@ -109,7 +111,9 @@
   (fn [ui]
     ;; Draw the latest frame FIRST so a bad input poll can never blank the screen.
     (when-let [{:keys [width height bytes]} (read-frame vm-id)]
-      (raw/cui_label ui (frame->ascii width height bytes))
+      (if (caps/kitty?)
+        (print (csurf/blit! vm-id bytes width height [0 0] 10))
+        (raw/cui_label ui (frame->ascii width height bytes)))
       (let [n (alength bytes)
             ptr (ffi/alloc n)]
         (ffi/write-array ptr bytes)

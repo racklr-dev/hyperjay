@@ -8,7 +8,8 @@
 
  :paths ["src"]
 
- :deps {jolt-lang/tbd {:local/root "../tbd"}
+ :deps {racklr-dev/jolt-cuitty {:local/root "../jolt-cuitty"}
+        jolt-lang/tbd {:local/root "../tbd"}
         jolt-lang/glimmer-cui {:local/root "../glimmer-cui"}  ; TODO(publish): ship libcui.so (native lib not committed; cmake build needs X11 headers)
         racklr-dev/jolt-microvm
         {:git/url "https://github.com/racklr-dev/jolt-microvm" :git/sha "201cf8a1a63069df5e679edbdb95e12a638140b7"}
