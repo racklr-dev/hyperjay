@@ -78,7 +78,7 @@
        (and (= st :running) (:display e) (= @display-mode :gui))
        [:vbox {:gap 4}
         [:row {:gap 6 :align :center}
-         [:badge {:label (if @input-captured? "Input captured" "Input released")}]
+         [:badge {:text (if @input-captured? "Input captured" "Input released")}]
          (when md [:secondary {:text "multi-display"}])
          [:button {:label "Release Input" :on-click #(do (reset! input-captured? false) (reset! display-mode :terminal))}]]
         (or (when-let [s (sc/ascii-for id)] (do @loom/frame-tick [:label {:label s}]))
