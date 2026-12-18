@@ -104,7 +104,7 @@
       [:vbox {:gap 4}
        [:secondary {:text (str "name: " (:name d))}]
        [:secondary {:text (str "image: " (:image d))}]
-       [:secondary {:text (str "state: " (name (:state d)))}]
+       [:secondary {:text (str "state: " (name (or (:state d) :stopped)))}]
        [:secondary {:text (str "vcpu: " (get-in d [:resources :vcpus]))}]
        [:secondary {:text (str "ram: " (get-in d [:resources :memory-mib]) " MiB")}]])
     :recipe
