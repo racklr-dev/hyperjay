@@ -80,8 +80,8 @@
 (defn- frame->ascii [width height bytes]
   "Downsample an RGBA frame to a luminance ramp string so the OS screen is
   visible as text where textures don't composite."
-  (let [cols (max 1 (min 110 (int (/ width 12))))
-        rows (max 1 (int (/ height 24)))
+  (let [cols (max 1 (min 56 (int (/ width 12))))
+        rows (max 1 (min 24 (int (/ height 24))))
         n-ramp (count ramp)]
     (str/join "\n"
       (for [y (range rows)]
