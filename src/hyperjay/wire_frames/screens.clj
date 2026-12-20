@@ -2,7 +2,7 @@
   "Stub wire-frames: one screen per spec/wire-frames/*.md file, as pure
   glimmer component fns. No VM connection — data comes from
   hyperjay.wire-frames.stub-vm. Navigation is a ratom holding the current
-  screen keyword.")
+  screen keyword."
   (:require [glimmer.ratom :as r]
             [hyperjay.wire-frames.stub-vm :as vm]))
 
@@ -11,7 +11,9 @@
 (def screens
   [:app-shell :create-vm :fleet-home :vm-toolbar :display :console
    :inspector :snapshots :devices :logs :command-palette :settings
-   :feedback-patterns])
+   :feedback-patterns :sandboxes-tab :sandbox-run-dialog :flake-builder
+   :agent-access-settings :agent-access-tab :cedar-policy-manager
+   :cedar-policy-editor])
 
 (defonce nav (r/atom {:screen :fleet-home :selected-vm vm/vm-id}))
 
@@ -148,6 +150,211 @@
    [:text {:text "[stub] toasts, spinners, error banners live here"}]
    [stub-note :feedback-patterns]])
 
+;; ---- 12 sandboxes-tab / 13 sandbox-run-dialog -----------------------------
+
+(defonce sandboxes-state
+  (r/atom {:items [] :filter :all :search "" :sheet-tab :logs :sheet-open? false
+           :run-dialog-open? false
+           :draft {:name "" :runtime "python" :entrypoint "" :args-json "[]"
+                   :kwargs-json "{}" :vcpus 1 :memory-mib 512 :timeout-sec 300
+                   :network? false}}))
+
+(defn sandboxes-tab []
+  [:column {:pad 16 :gap 8}
+   [:heading {:text "Sandboxes" :level 3}]
+   [:row {:gap 8}
+    [:button {:label "New sandbox" :variant :primary
+              :on-click #(swap! sandboxes-state assoc :run-dialog-open? true)}]
+    [:segmented {:items ["all" "running" "succeeded" "failed"]
+                 :index ({:all 0 :running 1 :succeeded 2 :failed 3} (:filter @sandboxes-state))
+                 :on-change #(swap! sandboxes-state assoc :filter ([:all :running :succeeded :failed] %))}]
+    [:input {:label "Filter" :value (:search @sandboxes-state)
+             :on-change #(swap! sandboxes-state assoc :search %)}]]
+   (when (empty? (:items @sandboxes-state))
+     [:text {:text "No sandboxes yet — run a jolt-sandbox forward microVM against this VM's image."}])
+   (for [sb (:items @sandboxes-state)]
+     ^{:key (:id sb)}
+     [:row {:gap 8}
+      [:text {:text (str (:name sb) " " (:runtime sb) " " (name (:phase sb)))}]
+      [:icon-button {:icon "scroll" :tooltip "View logs/result"}]
+      [:icon-button {:icon "x" :tooltip "Cancel"}]
+      [:icon-button {:icon "refresh-cw" :tooltip "Rerun"}]])
+   [stub-note :sandboxes-tab]])
+
+(defn sandbox-run-dialog []
+  (let [d (:draft @sandboxes-state)]
+    [:column {:pad 16 :gap 8}
+     [:heading {:text "Run forward sandbox" :level 3}]
+     [:input {:label "Name (optional)" :value (:name d)
+              :on-change #(swap! sandboxes-state update :draft assoc :name %)}]
+     [:row {:gap 12}
+      [:segmented {:items ["python" "clojure" "node" "bash"]
+                   :index ({"python" 0 "clojure" 1 "node" 2 "bash" 3} (:runtime d))
+                   :on-change #(swap! sandboxes-state update :draft assoc :runtime ([:python :clojure :node :bash] %))}]
+      [:input {:label "Library / entrypoint" :value (:entrypoint d)
+               :on-change #(swap! sandboxes-state update :draft assoc :entrypoint %)}]]
+     [:input {:label "Args (JSON array)" :value (:args-json d)
+              :on-change #(swap! sandboxes-state update :draft assoc :args-json %)}]
+     [:input {:label "Kwargs (JSON object)" :value (:kwargs-json d)
+              :on-change #(swap! sandboxes-state update :draft assoc :kwargs-json %)}]
+     [:switch {:label "Allow network" :checked (:network? d)
+               :on-change #(swap! sandboxes-state update :draft assoc :network? %)}]
+     [:text {:text "Off by default. Enable if the forward call downloads a model."}]
+     [:row {:gap 8}
+      [:button {:label "Cancel" :on-click #(swap! sandboxes-state assoc :run-dialog-open? false)}]
+      [:button {:label "Run sandbox" :variant :primary
+                :on-click #(swap! sandboxes-state assoc :run-dialog-open? false)}]]
+     [stub-note :sandbox-run-dialog]]))
+
+;; ---- 14 flake-builder ------------------------------------------------------
+
+(defonce flake-state
+  (r/atom {:source-kind :url :url "" :path "" :inline-nix "" :outputs []
+           :output-draft "" :allow-network? false :use-cache? true
+           :substituters "" :building? false :log "" :error nil :result nil}))
+
+(defn flake-builder []
+  (let [f @flake-state]
+    [:column {:pad 16 :gap 8}
+     [:heading {:text "Extend image with Nix flake" :level 3}]
+     [:segmented {:items ["url" "path" "inline"]
+                  :index ({:url 0 :path 1 :inline 2} (:source-kind f))
+                  :on-change #(swap! flake-state assoc :source-kind ([:url :path :inline] %))}]
+     (case (:source-kind f)
+       :url [:input {:label "Flake URL" :value (:url f) :on-change #(swap! flake-state assoc :url %)}]
+       :path [:row {:gap 8} [:text {:text (str "path: " (:path f))} [:button {:label "Choose…" :on-click (fn [_] nil)}]]]
+       :inline [:input {:label "Inline flake.nix" :value (:inline-nix f) :on-change #(swap! flake-state assoc :inline-nix %)}])
+     [:row {:gap 8}
+      [:input {:label "Output" :value (:output-draft f)
+               :on-change #(swap! flake-state assoc :output-draft %)}]
+      [:button {:label "Add" :on-click #(swap! flake-state update :outputs conj (:output-draft f))}]]
+     (for [o (:outputs @flake-state)]
+       ^{:key o} [:text {:text (str "output: " o)}])
+     [:switch {:label "Allow network during build" :checked (:allow-network? f)
+               :on-change #(swap! flake-state assoc :allow-network? %)}]
+     [:text {:text "Builds run in a disposable sandbox microVM; network is off by default."}]
+     [:row {:gap 8}
+      [:button {:label "Close" :on-click (fn [_] nil)}]
+      [:button {:label "Build flake image" :variant :primary :on-click (fn [_] nil)}]]
+     [stub-note :flake-builder]]))
+
+;; ---- 15 agent-access-settings / 16 agent-access-tab ------------------------
+
+(defonce agent-state
+  (r/atom {:enabled? false :bind-mode :loopback :port 8384 :tls-required? false
+           :auth-mode :bearer :tokens [] :claims [] :audit []
+           :create-token-open? false :token-draft {:name "" :scopes [] :expiry :24h}}))
+
+(defn agent-access-settings []
+  (let [a @agent-state]
+    [:column {:pad 16 :gap 8}
+     [:heading {:text "Agent access & metadata API" :level 3}]
+     (when-not (:enabled? a) [:text {:text "Metadata API is disabled — enable it for agent harnesses such as Faraday."}])
+     [:switch {:label "Enable metadata API" :checked (:enabled? a)
+               :on-change #(swap! agent-state assoc :enabled? %)}]
+     [:segmented {:items ["loopback" "unix" "lan"]
+                  :index ({:loopback 0 :unix 1 :lan 2} (:bind-mode a))
+                  :on-change #(swap! agent-state assoc :bind-mode ([:loopback :unix :lan] %))}]
+     (when (#{:loopback :lan} (:bind-mode a))
+       [:input {:label "Port" :value (str (:port a)) :on-change #(swap! agent-state assoc :port %)}])
+     [:switch {:label "Require TLS" :checked (:tls-required? a)
+               :on-change #(swap! agent-state assoc :tls-required? %)}]
+     (when (and (= (:bind-mode a) :lan) (not (:tls-required? a)))
+       [:text {:text "LAN exposure without TLS is blocked."}])
+     [:row {:gap 8} [:button {:label "Create token" :variant :primary :on-click #(swap! agent-state assoc :create-token-open? true)}]]
+     (when (empty? (:tokens a)) [:text {:text "No API tokens — create a scoped token for Faraday."}])
+     (for [t (:tokens @agent-state)]
+       ^{:key (:name t)} [:row {:gap 8} [:text {:text (str (:name t) " " (:scopes t))} [:icon-button {:icon "trash" :tooltip "Revoke token"}]]])
+     [:text {:text (str "Discovery URL: http://" (name (:bind-mode a)) ":" (:port a) "/.well-known/hyperjay-agent")}]
+     [:text {:text "Copied Faraday configs reference env:HYPERJAY_AGENT_TOKEN, never the token value."}]
+     [stub-note :agent-access-settings]]))
+
+(defonce vm-access-state (r/atom {:eligible? false :labels {} :mint-token-open? false :minted nil}))
+
+(defn agent-access-tab []
+  (let [v @vm-access-state]
+    [:column {:pad 16 :gap 8}
+     [:heading {:text "Agent access" :level 3}]
+     [:switch {:label "Allow agent access to this VM" :checked (:eligible? v)
+               :on-change #(swap! vm-access-state assoc :eligible? %)}]
+     [:text {:text "Faraday selects VMs by label and capability, e.g. role=forward-worker."}]
+     (when (:eligible? v)
+       [:column {:gap 4}
+        [:text {:text "VM metadata / health / sandboxes / logs (SSE) endpoints listed here"}]
+        [:row {:gap 8}
+         [:button {:label "Copy Faraday target" :variant :primary :on-click (fn [_] nil)}]
+         [:button {:label "Mint VM token…" :on-click #(swap! vm-access-state assoc :mint-token-open? true)}]]])
+     [stub-note :agent-access-tab]]))
+
+;; ---- 17 cedar-policy-manager / 18 cedar-policy-editor ----------------------
+
+(defonce cedar-state
+  (r/atom {:store "hyperjay-default" :policies [] :schema-present? false
+           :section :policies :filter :all :search "" :validation-mode :strict
+           :editor-open? false :editor-tab :form :editor-mode :new
+           :draft {:name "" :description "" :effect :permit :principal-kind :any
+                   :principal-value "" :action "" :resource-kind :any :resource-value ""
+                   :code "" :syntax-error? false}}))
+
+(defn cedar-policy-manager []
+  (let [c @cedar-state
+        rows (fn [ps] (map (fn [p] ^{:key (:id p)}
+                             [:row {:gap 8}
+                              [:text {:text (str (:name p) " " (name (:effect p)) " " (:validation p))}]
+                              [:icon-button {:icon "pencil" :tooltip "Edit"}]])
+                           ps))]
+    [:column {:pad 16 :gap 8}
+     [:heading {:text "Cedar policies" :level 3}]
+     [:row {:gap 8}
+      [:text {:text (str "store " (:store c) " — " (count (:policies c)) " policies")}]
+      [:status-tag {:label (name (:validation-mode c))}]]
+     (when-not (:schema-present? c)
+       [:text {:text "No schema loaded — invalid policies are ignored at runtime and can silently produce deny."}])
+     [:segmented {:items ["policies" "schema" "test-bench" "settings"]
+                  :index ({:policies 0 :schema 1 :test-bench 2 :settings 3} (:section c))
+                  :on-change #(swap! cedar-state assoc :section ([:policies :schema :test-bench :settings] %))}]
+     (case (:section c)
+       :policies
+       (into [:column {:gap 4}
+              [:row {:gap 8}
+               [:input {:label "Filter" :value (:search c) :on-change #(swap! cedar-state assoc :search %)}]
+               [:segmented {:items ["all" "permit" "forbid" "invalid"]
+                            :index ({:all 0 :permit 1 :forbid 2 :invalid 3} (:filter c))
+                            :on-change #(swap! cedar-state assoc :filter ([:all :permit :forbid :invalid] %))}]
+               [:button {:label "New policy" :variant :primary :on-click #(swap! cedar-state assoc :editor-open? true)}]]
+              (when (empty? (:policies c))
+                [:text {:text "No policies — default deny until a permit matches."}])]
+             (rows (:policies @cedar-state)))
+       :schema [:text {:text "[stub schema editor]"}]
+       :test-bench [:column {:gap 4} [:text {:text "[stub test bench: principal/action/resource → allow/deny, default deny]"}]]
+       :settings [:column {:gap 4} [:segmented {:items ["strict" "off"] :index ({:strict 0 :off 1} (:validation-mode c)) :on-change (fn [_] nil)}]])
+     [stub-note :cedar-policy-manager]]))
+(defn cedar-policy-editor []
+  (let [c @cedar-state]
+    (let [d (:draft c)]
+    [:column {:pad 16 :gap 8}
+     [:heading {:text "Cedar policy editor" :level 3}]
+     [:segmented {:items ["form" "code"]
+                  :index ({:form 0 :code 1} (:editor-tab c))
+                  :on-change #(swap! cedar-state assoc :editor-tab ([:form :code] %))}]
+     (case (:editor-tab c)
+       :form
+       [:column {:gap 4}
+        [:input {:label "Policy name" :value (:name d) :on-change #(swap! cedar-state update :draft assoc :name %)}]
+        [:input {:label "Description" :value (:description d) :on-change #(swap! cedar-state update :draft assoc :description %)}]
+        [:segmented {:items ["permit" "forbid"] :index ({:permit 0 :forbid 1} (:effect d))
+                     :on-change #(swap! cedar-state update :draft assoc :effect ([:permit :forbid] %))}]
+        [:select {:label "Principal" :options ["any" "==" "in" "is"] :value (name (:principal-kind d)) :on-change (fn [_] nil)}]
+        [:input {:label "Action" :value (:action d) :on-change #(swap! cedar-state update :draft assoc :action %)}]
+        [:input {:label "Resource" :value (:resource-value d) :on-change #(swap! cedar-state update :draft assoc :resource-value %)}]]
+       :code [:input {:label "Cedar source" :value (:code d) :on-change #(swap! cedar-state update :draft assoc :code %)}])
+     (when (:syntax-error? c) [:text {:text "Syntax error — save blocked in strict mode."}])
+     [:row {:gap 8}
+      [:button {:label "Cancel" :on-click #(swap! cedar-state assoc :editor-open? false)}]
+      (when (= (:editor-mode c) :edit) [:button {:label "Duplicate" :on-click (fn [_] nil)}])
+      [:button {:label "Save policy" :variant :primary :on-click #(swap! cedar-state assoc :editor-open? false)}]]
+     [stub-note :cedar-policy-editor]])))
+
 ;; ---- router ---------------------------------------------------------------
 
 (defmulti screen identity)
@@ -165,6 +372,13 @@
 (defmethod screen :command-palette [_] [command-palette])
 (defmethod screen :settings [_] [settings])
 (defmethod screen :feedback-patterns [_] [feedback-patterns])
+(defmethod screen :sandboxes-tab [_] [sandboxes-tab])
+(defmethod screen :sandbox-run-dialog [_] [sandbox-run-dialog])
+(defmethod screen :flake-builder [_] [flake-builder])
+(defmethod screen :agent-access-settings [_] [agent-access-settings])
+(defmethod screen :agent-access-tab [_] [agent-access-tab])
+(defmethod screen :cedar-policy-manager [_] [cedar-policy-manager])
+(defmethod screen :cedar-policy-editor [_] [cedar-policy-editor])
 
 (defn app []
   [:column {:pad 8 :gap 8}
