@@ -20,7 +20,13 @@
 (def vms (atom {}))  ; id -> {:handle h :opts o :dto d}
 
 (def frames (atom nil))  ; latest guest scanout frame, swapped by the gpu sink
-(defn gpu-sink [f] (reset! frames f))
+(def sig (atom 0))       ; bumped on every swap, so a renderer can skip idle frames
+(defn gpu-sink [f] (reset! frames f) (swap! sig inc))
+(defn frame-sig
+  "The frame's signature: bumped whenever the gpu sink swaps in a new scanout,
+     so a renderer that only draws on change can skip a frame when nothing moved."
+  [] @sig)
+
 (defn frame [] @frames)
 
 (defn available?

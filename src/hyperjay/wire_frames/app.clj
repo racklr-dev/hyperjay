@@ -5,6 +5,7 @@
   and headless for shots."
   (:require [glimmer.ratom :as r]
             [hyperjay.wire-frames.backend :as vm]
+            [hyperjay.wire-frames.gl :as gl]
             [hyperjay.wire-frames.screens :as stubs]))
 
 ;; ---- navigation state -----------------------------------------------------
@@ -208,10 +209,12 @@
                               :custom)}]]
      (case (:state v)
        :running [:box {:width 960 :height 540} [:canvas-controls {:id "scanout"}
-                 (if-let [f (vm/frame)]
-                   [:text {:text (str "[guest frame "
-                                      (if (map? f) (str (:width f) "x" (:height f)) "live") "]")}]
-                   [:text {:text "[stub framebuffer 1920x1080]"}])]]
+                 (if (gl/available?)
+                   [:image {:tex (gl/ensure-tex 1920 1080) :opts (gl/image-opts 1920 1080)}]
+                   (if-let [f (vm/frame)]
+                     [:text {:text (str "[guest frame "
+                                        (if (map? f) (str (:width f) "x" (:height f)) "live") "]")}]
+                     [:text {:text "[stub framebuffer 1920x1080]"}]))]]
        :booting [:column {:gap 8 :align :center}
                  [:spinner {:size 32}]
                  [:text {:text "booting..."}]

@@ -197,6 +197,13 @@
     (fn [n] (assert! (= (parse-long n) (count (wstub/list-vms))) "row count mismatch"))]
    [#"^And the rendered screen contains \"(.*)\"$"
     (fn [t] (assert! (str/includes? @wire-render t) (str "missing: " t)))]
+   [#"^(?:Then|And) the scanout surface is drawn$"
+    (fn [] (let [t (wapp/display-tab)]
+             (assert! (or (some (fn [x] (and (coll? x) (= :image (first x))))
+                                (tree-seq coll? seq t))
+                          (str/includes? @wire-render "[stub framebuffer 1920x1080]")
+                          )
+                      "no scanout surface")))]
    [#"^And the rendered screen does not contain \"(.*)\"$"
     (fn [t] (assert! (not (str/includes? @wire-render t)) (str "unexpected: " t)))]
    [#"^When the app navigates to (\S+) and back$"

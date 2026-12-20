@@ -31,9 +31,12 @@
     (is (every? #(str/includes? r %) ["Start" "Stop" "Delete" "Restart" "Duplicate" "Rename"]))))
 
 (deftest display-scanout
-  (let [r (rendered app/display-tab)]
+  (let [t (app/display-tab)
+        r (rendered app/display-tab)]
     (is (str/includes? r "Display — alpine-dev"))
-    (is (str/includes? r "[stub framebuffer 1920x1080]"))))
+    (is (or (str/includes? r "[stub framebuffer 1920x1080]")
+            (some (fn [x] (and (coll? x) (= :image (first x))))
+                  (tree-seq coll? seq t))))))
 
 (deftest console-stub
   (is (str/includes? (rendered app/console-tab) "[stub console]")))

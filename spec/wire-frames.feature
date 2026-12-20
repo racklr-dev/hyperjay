@@ -51,7 +51,7 @@ Feature: Wire-frame CUI app (the parallel-VM surface)
     Given the wire-frame app is on the display screen
     When I render the display screen
     Then the rendered screen contains "Display — alpine-dev"
-    And the rendered screen contains "[stub framebuffer 1920x1080]"
+    And the scanout surface is drawn
 
   @covered-by hyperjay.wire-frames.app/console-tab
   @covered-by-test jolt.hyperjay.wire-frames-test/console-stub
