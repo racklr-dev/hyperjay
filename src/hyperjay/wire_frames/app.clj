@@ -3,7 +3,7 @@
   stubbed VM (hyperjay.wire-frames.stub-vm). Pixel-perfect surface, no real VM.
   Renders natively through glimmer-cui (g/run) and headless for shots."
   (:require [glimmer.ratom :as r]
-            [hyperjay.wire-frames.stub-vm :as vm]))
+            [hyperjay.wire-frames.backend :as vm]))
 
 ;; ---- navigation state -----------------------------------------------------
 
@@ -20,14 +20,14 @@
 (defn select-vm! [id] (swap! nav assoc :selected-vm id :screen :display))
 (defn toast! [msg] (swap! nav assoc :toast msg))
 
-(defn- sel [] (vm/get-vm (:selected-vm @nav)))
+(defn- sel [] (or (vm/get-vm (:selected-vm @nav)) (first (vm/list-vms))))
 
 ;; ---- 00 app shell ---------------------------------------------------------
 
 (defn- title-bar []
   [:row {:pad 8 :gap 8 :align :center}
    [:heading {:text "Hyperjay" :level 2}]
-   [:badge {:text "stub VM"}]
+   [:badge {:text (if (vm/available?) "live VM" "stub VM")}]
    [:spacer]
    [:button {:label "Cmd+K" :variant :ghost
              :on-click #(swap! nav assoc :palette-open? true)}]])
@@ -61,7 +61,7 @@
 (defn- status-bar []
   [:status-bar {:id "hyperjay-status"}
    [:status-bar-text {:text (str (count (vm/list-vms)) " VMs")}]
-   [:status-bar-text {:text "stub backend" :icon :zap :tone :info}]
+   [:status-bar-text {:text (if (vm/available?) "live backend" "stub backend") :icon :zap :tone :info}]
    [:status-bar-spacer]
    [:status-bar-item {:label "100%" :icon :battery :tooltip "host power"}]])
 
@@ -195,7 +195,7 @@
                               :custom)}]]
      (case (:state v)
        :running [:box {:width 960 :height 540} [:canvas-controls {:id "scanout"}
-                 [:text {:text "[stub framebuffer 1920x1080]"}]]]
+                 (if (vm/frame) [:gl-area {:version [3 2] :width 1280 :height 720 :on-render (fn [a] nil)}] [:text {:text "[stub framebuffer 1920x1080]"}])]]
        :booting [:column {:gap 8 :align :center}
                  [:spinner {:size 32}]
                  [:text {:text "booting..."}]

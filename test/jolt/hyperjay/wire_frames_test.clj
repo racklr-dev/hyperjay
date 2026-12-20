@@ -5,7 +5,10 @@
   (:require [clojure.test :refer [deftest is]]
             [clojure.string :as str]
             [hyperjay.wire-frames.app :as app]
+            [hyperjay.wire-frames.backend :as backend]
             [hyperjay.wire-frames.stub-vm :as vm]))
+
+(reset! backend/force-stub true)  ; tests render the stub backend, not the live guest
 
 (defn- strs [x] (cond (string? x) [x] (coll? x) (mapcat strs x) :else []))
 (defn- rendered [f] (str/join " " (strs (f))))

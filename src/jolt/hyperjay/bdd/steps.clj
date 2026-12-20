@@ -15,12 +15,14 @@
             [jolt.hyperjay.pages :as pages]
             [glimmer-cui.headless :as h]
             [hyperjay.wire-frames.app :as wapp]
+            [hyperjay.wire-frames.backend :as backend]
             [hyperjay.wire-frames.stub-vm :as wstub]))
 
 (def pending! tbd/pending!)
 (def assert! tbd/assert!)
 
 (cui/install!)  ; register the shim tags so the fleet view mounts headlessly
+(reset! backend/force-stub true)  ; BDD renders the stub backend, not the live guest
 
 (defonce ^:private vm-counter (atom 0))
 (defonce ^:private home-hiccup (atom nil))
