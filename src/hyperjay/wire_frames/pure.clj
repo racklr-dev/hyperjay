@@ -55,8 +55,6 @@
 (defn build-flake [st]
   (assoc st :building? true :log "build started"))
 
-(defn create-vm [st name image] (update st :vms conj {:id (str "vm-" (count (:vms st))) :name name :image image :state :stopped}))
-
 (defn add-output [st]
   (-> st (update :outputs (fn [xs] (conj (vec xs) (:output-draft st)))) (assoc :output-draft ""))))
 
@@ -78,8 +76,7 @@
   (update st :devices (fn [xs] (mapv (fn [d] (if (= id (:id d)) (update d :enabled? not) d)) (vec xs)))))
 
 (defn send-key [st id k]
-  (update st :console (fn [c] (str c " " k))))
-
+;;   (update st :console (fn [c] (str c " " k))))
+;; 
 (defn set-validation-mode [st mode] (assoc st :validation-mode mode))
-
-(defn set-principal-kind [st kind] (update st :draft assoc :principal-kind kind))
+(defn set-principal-kind [st kind] (assoc st :draft (assoc (:draft st) :principal-kind kind)))
