@@ -42,7 +42,9 @@
   as new frames land (headless captures :label, not :cui/immediate)."
   (r/atom 0))
 
-(doto (future (loop [] (Thread/sleep 500) (swap! frame-tick inc) (recur))))
+(doto (Thread. (fn [] (loop [] (Thread/sleep 500) (swap! frame-tick inc) (recur))))
+  (.setDaemon true)
+  (.start))
 
 (defonce input-activity
   "uuid-id -> {:key N :mouse N :keyboard? bool :mouse? bool}. Live input
