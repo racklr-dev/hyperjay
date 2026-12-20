@@ -251,8 +251,8 @@
     [:heading {:text "Console" :level 3}]
     [:segmented {:id "console-mode" :items ["serial" "gui"] :index ({:serial 0 :gui 1} @console-mode) :on-change #(reset! console-mode ([:serial :gui] %))}]
     [:spacer]
-    [:icon-button {:icon :copy :tooltip "Copy" :on-click #(vm/copy-to-clipboard! (vm/console-text (:selected-vm @nav)))}]
-    [:icon-button {:icon :x :tooltip "Clear" :on-click #(reset! console-buffer "")}]]
+    [:icon-button {:icon :copy :label "Copy console" :tooltip "Copy" :on-click #(vm/copy-to-clipboard! (vm/console-text (:selected-vm @nav)))}]
+    [:icon-button {:icon :x :label "Clear console" :tooltip "Clear" :on-click #(reset! console-buffer "")}]]
    [:scroll {:id "console" :height 320}
     [:text {:text (vm/console-text (:selected-vm @nav))}]]
    [:input {:id "console-key" :placeholder "send key to guest" :value ""
@@ -317,7 +317,7 @@
                [[:table-row false]
                 [:table-cell-text {:text (name (:kind d))}]
                 [:table-cell-text {:text (:detail d)}]
-                [:switch {:label "" :value true :on-change #(vm/device-toggle! (:id d))}]])
+                [:switch {:label (str "Enable " (:name d)) :value true :on-change #(vm/device-toggle! (:id d))}]])
               devs))]]))
 
 ;; ---- 08 logs tab ----------------------------------------------------------
