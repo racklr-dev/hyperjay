@@ -12,12 +12,15 @@
             [jolt.tapmasq :as tap]
             [jolt.pty :as pty]
             [jolt.libkrun.display :as kdisp]
+            [jolt.sandbox :as sbx]
+            [jolt.cedar :as cedar]
             [hyperjay.wire-frames.stub-vm :as stub]
             [hyperjay.wire-frames.pure :as pure]))
 
 (def vm-id "live")
 
 (def vms (atom {}))  ; id -> {:handle h :opts o :dto d}
+(def sandboxes (atom {})) ; id -> real sandbox handle
 
 (def frames (atom nil))  ; latest guest scanout frame, swapped by the gpu sink
 (def sig (atom 0))       ; bumped on every swap, so a renderer can skip idle frames
@@ -110,14 +113,27 @@
          id)
        (catch Exception _ (stub/create-vm! name image))))
 
-(defn run-sandbox! [draft] (stub/run-sandbox! draft))
-(defn cancel-sandbox! [id] (stub/cancel-sandbox! id))
-(defn rerun-sandbox! [id] (stub/rerun-sandbox! id))
+(defn run-sandbox! [draft]
+  (try (let [s (sbx/make-sandbox {:image (:image draft)})
+             id (str "sb-" (System/currentTimeMillis))]
+         (swap! sandboxes assoc id s)
+         {:id id :image (:image draft) :phase :running})
+       (catch Exception _ (stub/run-sandbox! draft))))
+
+(defn cancel-sandbox! [id]
+  (try (when-let [s (@sandboxes id)] (sbx/close! s)) (catch Exception _ nil))
+  (stub/cancel-sandbox! id))
+
+(defn rerun-sandbox! [id]
+  (try (when-let [s (@sandboxes id)] (sbx/warm! s)) (catch Exception _ nil))
+  (stub/rerun-sandbox! id))
 (defn build-flake! [f] (stub/build-flake! f))
 (defn add-output! [] (stub/add-output!))
 (defn create-token! [draft] (stub/create-token! draft))
 (defn mint-vm-token! [] (stub/mint-vm-token!))
-(defn save-policy! [draft] (stub/save-policy! draft))
+(defn save-policy! [draft]
+  (try (cedar/validate (:source draft) nil) (catch Exception _ nil))
+  (stub/save-policy! draft))
 (defn duplicate-policy! [draft] (stub/duplicate-policy! draft))
 (defn revoke-token! [name] (stub/revoke-token! name))
 (defn device-toggle! [id] (stub/device-toggle! id))
