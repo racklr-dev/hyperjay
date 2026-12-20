@@ -1,0 +1,2 @@
+(try (require 'glimmer.ratom) (println (find-ns 'glimmer.ratom)) (catch Throwable e (println 'e (.getMessage e))))
+(println (try (require '[hyperjay.wire-frames.stub-vm]) :stub-ok (catch Throwable e (.getMessage e))))
