@@ -16,6 +16,8 @@
 (defn delete-vm [id] (if (available?) (live/delete-vm id) (stub/delete-vm id)))
 (defn tail-logs [id n] (if (available?) (live/tail-logs id n) (stub/tail-logs id n)))
 (defn list-snapshots [id] (if (available?) (live/list-snapshots id) (stub/list-snapshots id)))
+(defn save-snapshot! [id name] (if (available?) (live/save-snapshot! id name) (stub/save-snapshot! id name)))
+(defn delete-snapshot! [id name] (if (available?) (live/delete-snapshot! id name) (stub/delete-snapshot! id name)))
 (defn list-devices [id] (if (available?) (live/list-devices id) (stub/list-devices id)))
 (defn console-text [id] (if (available?) (live/console-text id) (stub/console-text id)))
 (defn send-key! [id k] (if (available?) (live/send-key! id k) nil))

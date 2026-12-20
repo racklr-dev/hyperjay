@@ -1,7 +1,8 @@
 (ns hyperjay.wire-frames.app
   "The full wire-frame CUI app: one screen per spec/wire-frames/*.md, over the
-  stubbed VM (hyperjay.wire-frames.stub-vm). Pixel-perfect surface, no real VM.
-  Renders natively through glimmer-cui (g/run) and headless for shots."
+  stubbed VM (hyperjay.wire-frames.stub-vm) or the live jolt backend through
+  hyperjay.wire-frames.backend. Renders natively through glimmer-cui (g/run)
+  and headless for shots."
   (:require [glimmer.ratom :as r]
             [hyperjay.wire-frames.backend :as vm]))
 
@@ -128,8 +129,15 @@
 
 (def wizard-steps [:basics :os :resources :image :storage :sharing :review])
 
+(def wizard-images
+  "Fallback image list; live mode replaces it with jolt-oci tags."
+  ["alpine:latest" "debian:bookworm" "nixpkgs" "windows-server"])
+
+(defn wizard-image-list []
+  (let [live (vm/images)] (if (seq live) live wizard-images)))
+
 (defn- stepper []
-  [:stepper {:id "wiz" :step (:step @wizard) :steps (mapv name wizard-steps)}])
+  [:stepper {:id "wiz" :current (:step @wizard) :steps (mapv name wizard-steps)}])
 
 (defn create-vm []
   [:column {:pad 16 :gap 12 :max-width 720}
@@ -142,10 +150,11 @@
         [:alert {:title "Name is required" :description "Pick something memorable." :tone :warning}]]
      1 [:column {:gap 8}
         [:heading {:text "Guest OS" :level 4}]
-        [:radio-cards {:id "wiz-os" :value (:os @wizard)
-                       :items [{:value :linux :label "Linux" :icon :terminal}
-                               {:value :windows :label "Windows" :icon :grid-3x3}]
-                       :on-change #(swap! wizard assoc :os %)}]]
+        [:radio-cards {:id "wiz-os"
+                       :choices [{:title "Linux" :icon :terminal}
+                                 {:title "Windows" :icon :grid-3x3}]
+                       :index ({:linux 0 :windows 1} (:os @wizard))
+                       :on-change #(swap! wizard assoc :os ([:linux :windows] %))}]]
      2 [:column {:gap 8}
         [:number {:id "wiz-mem" :label "Memory (MiB)" :value (:mem-mib @wizard)
                   :min 512 :max 65536 :step 512
@@ -154,16 +163,17 @@
                   :min 1 :max 16 :step 1
                   :on-change #(swap! wizard assoc :cpus %)}]]
      3 [:column {:gap 8}
-        [:select {:id "wiz-image" :label "Image" :value (:image @wizard)
-                  :items ["alpine:latest" "debian:bookworm" "nixpkgs" "windows-server"]
-                  :on-change #(swap! wizard assoc :image %)}]
+        [:select {:id "wiz-image" :label "Image"
+                  :items (wizard-image-list)
+                  :index (or ((zipmap (wizard-image-list) (range)) (:image @wizard)) 0)
+                  :on-change #(swap! wizard assoc :image (nth (wizard-image-list) %))}]
         [:progress {:value 0.6}]]
      4 [:column {:gap 8}
-        [:switch {:label "Virtualize storage" :checked (:storage? @wizard)
+        [:switch {:label "Virtualize storage" :value (:storage? @wizard)
                   :on-change #(swap! wizard assoc :storage? %)}]
         [:text {:text "qcow2, 8 GiB default"}]]
      5 [:column {:gap 8}
-        [:switch {:label "Share with host" :checked (:share? @wizard)
+        [:switch {:label "Share with host" :value (:share? @wizard)
                   :on-change #(swap! wizard assoc :share? %)}]
         [:checkbox {:label "Read-only"}]]
      6 [:column {:gap 8}
@@ -195,7 +205,10 @@
                               :custom)}]]
      (case (:state v)
        :running [:box {:width 960 :height 540} [:canvas-controls {:id "scanout"}
-                 (if (vm/frame) [:gl-area {:version [3 2] :width 1280 :height 720 :on-render (fn [a] nil)}] [:text {:text "[stub framebuffer 1920x1080]"}])]]
+                 (if-let [f (vm/frame)]
+                   [:text {:text (str "[guest frame "
+                                      (if (map? f) (str (:width f) "x" (:height f)) "live") "]")}]
+                   [:text {:text "[stub framebuffer 1920x1080]"}])]]
        :booting [:column {:gap 8 :align :center}
                  [:spinner {:size 32}]
                  [:text {:text "booting..."}]
@@ -222,7 +235,9 @@
     [:icon-button {:icon :copy :tooltip "Copy"}]
     [:icon-button {:icon :x :tooltip "Clear"}]]
    [:scroll {:id "console" :height 320}
-    [:text {:text (vm/console-text (:selected-vm @nav))}]]])
+    [:text {:text (vm/console-text (:selected-vm @nav))}]]
+   [:input {:id "console-key" :placeholder "send key to guest" :value ""
+            :on-submit #(vm/send-key! (:selected-vm @nav) %)}]])
 
 ;; ---- 05 inspector tab -----------------------------------------------------
 
@@ -250,7 +265,8 @@
       [:heading {:text "Snapshots" :level 3}]
       [:spacer]
       [:filter-bar {:id "snap-filter" :placeholder "Filter"}]
-      [:button {:label "Take" :icon :camera :variant :primary}]]
+      [:button {:label "Take" :icon :camera :variant :primary
+                :on-click #(vm/save-snapshot! (:selected-vm @nav) (str "snap-" (System/currentTimeMillis)))}]]
      (if (seq snaps)
        [:table {:id "snaps"
                 :columns [{:title "Name" :width 240} {:title "Taken" :width 220}
@@ -261,7 +277,8 @@
                   [:table-cell-text {:text (:ts s)}]
                   [:table-cell-text {:text (str (:size-mib s))}]
                   [:confirm-popover {:id (str "del-" (:id s)) :title "Delete snapshot?"
-                                     :confirm-label "Delete" :danger true}]])
+                                     :confirm-label "Delete" :danger true
+                                     :on-click #(vm/delete-snapshot! (:selected-vm @nav) (:name s))}]])
                 snaps))]
        [:empty-state {:title "No snapshots" :icon :camera
                       :description "Take one before the next upgrade." :action "Take"}])]))
@@ -281,7 +298,7 @@
                [[:table-row false]
                 [:table-cell-text {:text (name (:kind d))}]
                 [:table-cell-text {:text (:detail d)}]
-                [:switch {:label "" :checked true}]])
+                [:switch {:label "" :value true}]])
               devs))]]))
 
 ;; ---- 08 logs tab ----------------------------------------------------------
@@ -297,7 +314,7 @@
              ^{:key (:ts l)}
              [:text {:text (str (:ts l) " " (name (:level l)) " " (:src l) ": " (:msg l))}]))]
    [:row {:gap 8}
-    [:switch {:label "Follow" :checked true}]]])
+    [:switch {:label "Follow" :value true}]]])
 
 ;; ---- 09 command palette ---------------------------------------------------
 
@@ -313,8 +330,20 @@
    {:title "Take snapshot" :icon :camera :group "VM"}
    {:title "Toggle theme" :icon :palette :group "View"}])
 
+(declare settings-state)
+
+(def palette-actions
+  [#(go! :fleet-home) #(go! :create-vm) #(go! :display) #(go! :console)
+   #(go! :logs) #(go! :settings)
+   #(vm/start-vm (:selected-vm @nav)) #(vm/stop-vm (:selected-vm @nav))
+   #(vm/save-snapshot! (:selected-vm @nav) (str "snap-" (System/currentTimeMillis)))
+   #(swap! settings-state update :theme {:dark :light :light :dark})])
+
 (defn command-palette []
-  [:command-palette {:open (:palette-open? @nav) :commands palette-commands}])
+  [:command-palette {:open (:palette-open? @nav) :commands palette-commands
+                     :on-change #(swap! nav assoc :palette-open? %)
+                     :on-result #(when (and (nat-int? %) (< % (count palette-actions)))
+                                   ((nth palette-actions %)))}])
 
 ;; ---- 10 settings ----------------------------------------------------------
 
@@ -337,16 +366,19 @@
                 [:segmented {:id "set-theme" :items ["dark" "light"]
                              :index ({:dark 0 :light 1} (:theme @settings-state))
                              :on-change #(swap! settings-state assoc :theme ([:dark :light] %))}]
-                [:switch {:label "kitty blit" :checked (:kitty-blit? @settings-state)
+                [:switch {:label "kitty blit" :value (:kitty-blit? @settings-state)
                           :on-change #(swap! settings-state assoc :kitty-blit? %)}]
                 [:number {:id "set-refresh" :label "Refresh (ms)" :value (:refresh-ms @settings-state)
-                          :min 250 :max 5000 :step 250}]]
+                          :min 250 :max 5000 :step 250}]
+                [:button {:label "Save" :variant :primary
+                          :on-click #(toast! "settings saved")}]]
       :display [:column {:gap 10}
                 [:heading {:text "Display" :level 3}]
                 [:text {:text "Framebuffer scale, vsync, scanout backend."}]]
       :shortcuts [:column {:gap 10}
                   [:heading {:text "Shortcuts" :level 3}]
-                  [:shortcut-recorder {:id "set-cmdk" :keys "Cmd+K"}]
+                  [:shortcut-recorder {:id "set-cmdk" :combo {:mods 8 :key :k}
+                                       :placeholder "record"}]
                   [:kbd {:keys "Ctrl+Alt"}]
                   [:text {:text " release input"}]])]])
 
@@ -355,6 +387,7 @@
 (defn feedback-patterns []
   [:column {:pad 16 :gap 12 :max-width 720}
    [:heading {:text "Feedback patterns" :level 3}]
+   [:text {:text (if (vm/available?) "backend: live (KVM up)" "backend: stub (KVM unavailable)")}]
    [:banner {:text "Update available" :open true :tone :info :action "Update" :dismissible true}]
    [:alert {:title "Disk nearly full" :description "8 GiB qcow2 at 92%." :tone :warning :dismissible true}]
    [:row {:gap 12 :align :center}
@@ -372,8 +405,8 @@
     [:skeleton {:height 16}]
     [:skeleton {:height 16}]]
    [:problems {:id "fb-problems"
-                     :diags [{:severity :error :message "modeset failed" :file "gpu.c" :line 41}
-                                   {:severity :warning :message "dhcp retry" :file "net.c" :line 7}]}]])
+               :diags [{:severity :error :message "modeset failed" :file "gpu.c" :line 41}
+                       {:severity :warning :message "dhcp retry" :file "net.c" :line 7}]}]])
 
 ;; ---- router ---------------------------------------------------------------
 

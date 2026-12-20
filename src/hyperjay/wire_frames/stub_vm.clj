@@ -36,6 +36,15 @@
 
 (defn list-snapshots [id] (pure/snapshots-for {:snapshots @snapshots} id))
 
+(defn save-snapshot! [id name]
+  (swap! snapshots conj {:id (str "snap-" (count @snapshots)) :vm-id id :name name
+                         :ts (str (java.util.Date.)) :size-mib 2048})
+  name)
+
+(defn delete-snapshot! [id name]
+  (swap! snapshots #(remove (fn [s] (= (:name s) name)) %))
+  name)
+
 (def devices
   (atom [{:id "dev-1" :vm-id vm-id :kind :disk   :detail "8G qcow2"}
          {:id "dev-2" :vm-id vm-id :kind :net    :detail "virtio-nic"}
