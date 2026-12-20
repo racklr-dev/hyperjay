@@ -16,6 +16,7 @@ test:
 	$(JOLT) run test/geometry_test.clj
 	$(JOLT) run test/jolt/hyperjay/gl_matrix_test.clj
 	$(JOLT) run test/jolt/hyperjay/render_test.clj
+	$(JOLT) run test/jolt/hyperjay/create_vm_epic_test.clj
 
 # Full gate: unit tests then the spec.
 ci: test spec
