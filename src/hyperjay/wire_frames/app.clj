@@ -4,14 +4,17 @@
   hyperjay.wire-frames.backend. Renders natively through glimmer-cui (g/run)
   and headless for shots."
   (:require [glimmer.ratom :as r]
-            [hyperjay.wire-frames.backend :as vm]))
+            [hyperjay.wire-frames.backend :as vm]
+            [hyperjay.wire-frames.screens :as stubs]))
 
 ;; ---- navigation state -----------------------------------------------------
 
 (def screens
   [:app-shell :fleet-home :create-vm :vm-toolbar :display :console
    :inspector :snapshots :devices :logs :command-palette :settings
-   :feedback-patterns])
+   :feedback-patterns :sandboxes-tab :sandbox-run-dialog :flake-builder
+   :agent-access-settings :agent-access-tab :cedar-policy-manager
+   :cedar-policy-editor])
 
 (defonce nav
   (r/atom {:screen :fleet-home :selected-vm vm/vm-id :wizard-step 0
@@ -426,5 +429,12 @@
         :logs [logs-tab]
         :settings [settings]
         :feedback-patterns [feedback-patterns]
+        :sandboxes-tab [stubs/sandboxes-tab]
+        :sandbox-run-dialog [stubs/sandbox-run-dialog]
+        :flake-builder [stubs/flake-builder]
+        :agent-access-settings [stubs/agent-access-settings]
+        :agent-access-tab [stubs/agent-access-tab]
+        :cedar-policy-manager [stubs/cedar-policy-manager]
+        :cedar-policy-editor [stubs/cedar-policy-editor]
         [fleet-home]))
      (when (:palette-open? @nav) [command-palette])]))
