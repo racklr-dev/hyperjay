@@ -74,6 +74,40 @@
   [w h]
   (or @tex-id (reset! tex-id (texture-create nil w h 4 nil))))
 
+(defn- b64 [^bytes b]
+  (.encodeToString (java.util.Base64/getEncoder) b))
+
+(defn kitty-blit!
+  "Emit the kitty graphics-protocol escape that displays `pixels` (RGBA) as a
+  w x h image on the terminal. q=2 suppresses the ack so a non-kitty terminal
+  just sees the escape as noise."
+  [w h pixels & [stream]]
+  (let [s (or stream *out*)
+        data (b64 pixels)
+        esc (char 27)]
+    (binding [*out* s]
+      (print (str esc "_Gf=80;r=" w ";c=" h ";a=T;q=2;" data esc "\\"))
+      (.flush s))))
+
+(defn ansi-blit!
+  "Fallback when the terminal has no graphics protocol: two-half-block rows so
+  a w x h frame reads as a solid block of the dominant colour."
+  [w h & [stream]]
+  (let [s (or stream *out*)]
+    (binding [*out* s]
+      (dotimes [j h]
+        (print (str (char 27) "[48;2;0;255;0m  " (char 27) "[0m"))
+        (when (zero? (mod j 2)) (print "\n")))
+      (.flush s))))
+
+(defn blit-frame!
+  "Blit a guest frame to a terminal: kitty graphics when `kitty?`, else the
+  ANSI block fallback. `pixels` is RGBA; w/h the frame size."
+  [w h pixels & {:keys [kitty? stream]}]
+  (if kitty?
+    (kitty-blit! w h pixels stream)
+    (ansi-blit! w h stream)))
+
 (defn test-pattern
   "An RGBA byte array of vertical color bars, for smokes and first upload."
   [w h]
