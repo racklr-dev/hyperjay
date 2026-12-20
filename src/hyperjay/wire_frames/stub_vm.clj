@@ -1,11 +1,12 @@
 (ns hyperjay.wire-frames.stub-vm
   "A stubbed VM: no libkrun, no jolt-exec — just canned DTO-shaped data so the
   wire-frames screens can render without a real guest. Every fn here is pure
-  or atom-backed; swap this namespace for the real VM client later.")
+  or atom-backed; swap this namespace for the real VM client later."
+  (:require [hyperjay.wire-frames.pure :as pure]))
 
 (def vm-id "stub-vm-01")
 
-(defonce vms
+(def vms
   (atom [{:id vm-id :name "alpine-dev" :state :running :os "linux" :arch "x86_64"
           :mem-mib 2048 :cpus 2 :disk-mib 8192 :ip "10.0.2.15" :uptime-secs 3600}
          {:id "stub-vm-02" :name "nix-builder" :state :stopped :os "linux" :arch "x86_64"
@@ -17,30 +18,30 @@
 
 (defn get-vm [id] (first (filter #(= id (:id %)) (list-vms))))
 
-(defn start-vm [id] (swap! vms #(mapv (fn [v] (if (= id (:id v)) (assoc v :state :running) v)) %)) id)
-(defn stop-vm  [id] (swap! vms #(mapv (fn [v] (if (= id (:id v)) (assoc v :state :stopped :ip nil) v)) %)) id)
-(defn delete-vm [id] (swap! vms #(vec (remove #(= id (:id %)) %))) id)
+(defn start-vm [id] (swap! vms #(pure/start % id)) id)
+(defn stop-vm  [id] (swap! vms #(pure/stop % id)) id)
+(defn delete-vm [id] (swap! vms #(pure/delete % id)) id)
 
-(defonce logs
+(def logs
   (atom [{:ts "2026-12-19T20:00:01Z" :level :info  :src "kernel"  :msg "boot complete"}
          {:ts "2026-12-19T20:00:02Z" :level :warn  :src "net"     :msg "dhcp lease 10.0.2.15"}
          {:ts "2026-12-19T20:05:11Z" :level :error :src "gpu"     :msg "drm modeset retry 1"}
          {:ts "2026-12-19T20:05:12Z" :level :info  :src "gpu"     :msg "modeset ok 1920x1080"}]))
 
-(defn tail-logs [id n] (take n (rseq @logs)))
+(defn tail-logs [id n] (pure/tail {:logs @logs} n))
 
-(defonce snapshots
+(def snapshots
   (atom [{:id "snap-1" :vm-id vm-id :name "before-upgrade" :ts "2026-12-18T09:00:00Z" :size-mib 2048}
          {:id "snap-2" :vm-id vm-id :name "clean-boot"     :ts "2026-12-19T08:30:00Z" :size-mib 2048}]))
 
-(defn list-snapshots [id] (filter #(= id (:vm-id %)) @snapshots))
+(defn list-snapshots [id] (pure/snapshots-for {:snapshots @snapshots} id))
 
-(defonce devices
+(def devices
   (atom [{:id "dev-1" :vm-id vm-id :kind :disk   :detail "8G qcow2"}
          {:id "dev-2" :vm-id vm-id :kind :net    :detail "virtio-nic"}
          {:id "dev-3" :vm-id vm-id :kind :gpu    :detail "virtio-gpu"}]))
 
-(defn list-devices [id] (filter #(= id (:vm-id %)) @devices))
+(defn list-devices [id] (pure/devices-for {:devices @devices} id))
 
 (defn console-text [id] "[stub console] alpine-dev login: root\n# ")
 
