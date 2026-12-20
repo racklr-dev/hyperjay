@@ -1,10 +1,10 @@
 (ns hyperjay.wire-frames.screens
   "Stub wire-frames: one screen per spec/wire-frames/*.md file, as pure
-  glimmer component fns. No VM connection — data comes from
-  hyperjay.wire-frames.stub-vm. Navigation is a ratom holding the current
-  screen keyword."
+  glimmer component fns. Data comes through hyperjay.wire-frames.backend, so
+  the same surface renders over the stub VM or the live jolt backend. Navigation
+  is a ratom holding the current screen keyword."
   (:require [glimmer.ratom :as r]
-            [hyperjay.wire-frames.stub-vm :as vm]))
+            [hyperjay.wire-frames.backend :as vm]))
 
 ;; ---- navigation ----------------------------------------------------------
 

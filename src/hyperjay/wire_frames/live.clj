@@ -100,3 +100,27 @@
   (try {:theme :dark :log-level :info :refresh-ms 1000 :kitty-blit? true
         :egress-allow true :adguard-allowlist []}
        (catch Exception _ (stub/settings))))
+
+;; ---- action counterparts. create-vm! boots a real guest; the app-level
+;; actions (sandboxes, flakes, tokens, policies) have no guest effect yet, so
+;; they route through the stub's pure formalisms until a real store lands.
+(defn create-vm! [name image]
+  (try (let [id (str "vm-" (System/currentTimeMillis))]
+         (start-vm id {:name name :image image})
+         id)
+       (catch Exception _ (stub/create-vm! name image))))
+
+(defn run-sandbox! [draft] (stub/run-sandbox! draft))
+(defn cancel-sandbox! [id] (stub/cancel-sandbox! id))
+(defn rerun-sandbox! [id] (stub/rerun-sandbox! id))
+(defn build-flake! [f] (stub/build-flake! f))
+(defn add-output! [] (stub/add-output!))
+(defn create-token! [draft] (stub/create-token! draft))
+(defn mint-vm-token! [] (stub/mint-vm-token!))
+(defn save-policy! [draft] (stub/save-policy! draft))
+(defn duplicate-policy! [draft] (stub/duplicate-policy! draft))
+(defn revoke-token! [name] (stub/revoke-token! name))
+(defn device-toggle! [id] (stub/device-toggle! id))
+(defn set-validation-mode! [m] (stub/set-validation-mode! m))
+(defn set-principal-kind! [k] (stub/set-principal-kind! k))
+(defn choose-path! [] "/home/jm/flake.nix")
