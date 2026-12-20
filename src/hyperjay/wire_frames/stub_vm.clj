@@ -91,3 +91,9 @@
   (save-policy! (assoc draft :name (str (:name draft) "-copy"))))
 
 (defn copy-to-clipboard! [s] (println "clipboard:" s) s)
+
+(defn send-key! [id k] (println "key->" id k) k)
+(defn cancel-sandbox! [id] (swap! sandboxes (fn [xs] (remove (fn [s] (= (:id s) id)) xs))) id)
+(defn rerun-sandbox! [id] (when-let [s (first (filter #(= (:id %1) id) @sandboxes))] (swap! sandboxes #(conj % (assoc s :id (str "sb-" (count @sandboxes)) :phase :running))) id))
+(defn revoke-token! [name] (swap! tokens (fn [xs] (remove (fn [t] (= (:name t) name)) xs))) name)
+(defn device-toggle! [id] (swap! devices (fn [xs] (map (fn [d] (if (= (:id d) id) (update d :enabled? not) d)) xs))) id)
