@@ -130,17 +130,15 @@
 ;; ---- 01.B create -> booting -> running ----
 (def boot-stages [:provisioning :spawning :guest-boot :xorg :scanout])
 
-(defn boot-advance [st id]
-  (update st :vms (fn [vs] (mapv (fn [v] (if (= id (:id v))
-                                         (let [s (:boot-stage v)]
-                                           (if (= s :scanout)
-                                             (assoc v :state :running :boot-stage nil)
-                                             (assoc v :boot-stage (nth boot-stages (inc (.indexOf (set boot-stages) s))))))
-                                         v) vs))))
+(defn- next-stage [s] (when-let [i (.indexOf boot-stages s)] (when (< (inc i) (count boot-stages)) (nth boot-stages (inc i)))))
 
-(defn boot-fail [st id] (update st :vms (fn [vs] (mapv (fn [v] (if (= id (:id v)) (assoc v :state :error) v) vs))))
+(defn- map-vms [st f] (update st :vms (fn [vs] (mapv f vs))))
 
-(defn cancel-boot [st id] (update st :vms (fn [vs] (mapv (fn [v] (if (= id (:id v)) (assoc v :state :stopped :boot-stage nil) v) vs))))
+(defn boot-advance [st id] (map-vms st (fn [v] (if (= id (:id v)) (let [n (next-stage (:boot-stage v))] (if n (assoc v :boot-stage n) (assoc v :state :running :boot-stage nil))) v))))
+
+(defn boot-fail [st id] (map-vms st (fn [v] (if (= id (:id v)) (assoc v :state :error) v))))
+
+(defn cancel-boot [st id] (map-vms st (fn [v] (if (= id (:id v)) (assoc v :state :stopped :boot-stage nil) v))))
 
 (defn set-principal-kind [st kind]
   (if (map? (:draft st))
