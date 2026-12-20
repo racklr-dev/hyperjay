@@ -76,7 +76,6 @@
   (update st :devices (fn [xs] (mapv (fn [d] (if (= id (:id d)) (update d :enabled? not) d)) (vec xs)))))
 
 (defn send-key [st id k]
-;;   (update st :console (fn [c] (str c " " k))))
-;; 
+  (update st :console (fn [c] (str c " " k)))) 
 (defn set-validation-mode [st mode] (assoc st :validation-mode mode))
 (defn set-principal-kind [st kind] (assoc st :draft (assoc (:draft st) :principal-kind kind)))
