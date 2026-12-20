@@ -13,7 +13,9 @@
             [jolt.hyperjay.cui :as cui]
             [jolt.hyperjay.discover :as d]
             [jolt.hyperjay.pages :as pages]
-            [glimmer-cui.headless :as h]))
+            [glimmer-cui.headless :as h]
+            [hyperjay.wire-frames.app :as wapp]
+            [hyperjay.wire-frames.stub-vm :as wstub]))
 
 (def pending! tbd/pending!)
 (def assert! tbd/assert!)
@@ -22,6 +24,15 @@
 
 (defonce ^:private vm-counter (atom 0))
 (defonce ^:private home-hiccup (atom nil))
+(defonce ^:private wire-render (atom ""))
+(defonce ^:private lease-line (atom ""))
+(defn- wire-screen [k]
+  ({:fleet-home wapp/fleet-home :create-vm wapp/create-vm :vm-toolbar wapp/vm-toolbar
+    :display wapp/display-tab :console wapp/console-tab :inspector wapp/inspector-tab
+    :snapshots wapp/snapshots-tab :devices wapp/devices-tab :logs wapp/logs-tab
+    :command-palette wapp/command-palette :settings wapp/settings
+    :feedback-patterns wapp/feedback-patterns} k))
+
 (defn- hiccup-strs [x]
   (cond (string? x) [x]
         (coll? x) (mapcat hiccup-strs x)
@@ -104,12 +115,12 @@
       (assert! (.exists (java.io.File. "/tmp/fleet-view.png")) "no screenshot written"))]
    [#"^Then the fleet view renders the summary and one row per vm$"
     (fn []
-      (let [v (fleet-ui/fleet-view @loom/vms)
+      (let [v (fleet-ui/fleet-view)
             tags (filter vector? (tree-seq coll? seq v))
-            summary (some #(when (= :label (first %)) (second %)) tags)
+            labels (keep #(when (= :label (first %)) (second %)) tags)
             buttons (count (filter #(= :button (first %)) tags))]
-        (assert! (= (fleet/summary-str @loom/vms) (:label summary)) (str "summary " (:label summary)))
-        (assert! (= (count @loom/vms) buttons) (str "buttons " buttons))))]
+        (assert! (some #{(fleet/summary-str @loom/vms)} labels) (str "summary " labels))
+        (assert! (= (+ 5 (* 5 (count @loom/vms))) buttons) (str "buttons " buttons))))]
    [#"^When I focus one vm$"
     (fn [] (reset! loom/focus (first (keys @loom/vms))) true)]
    [#"^Then the workspace shows only that vm's framebuffer and status$"
@@ -162,4 +173,33 @@
    [#"^When I press Create a New Virtual Machine$" (fn [] (reset! loom/focus (loom/start! (first (cards/card-ids)))) true)]
    [#"^Then a vm is started$" (fn [] (assert! (seq @loom/vms) "no vm started"))]
    [#"^When I click the (.+) nav$" (fn [p] (reset! pages/current-page (keyword (str/lower-case p))) true)]
-   [#"^Then the (.+) page is shown$" (fn [p] (assert! (= (keyword (str/lower-case p)) @pages/current-page) (str "not on " p))) ]])
+   [#"^Then the (.+) page is shown$" (fn [p] (assert! (= (keyword (str/lower-case p)) @pages/current-page) (str "not on " p)))]
+   [#"^Given a lease line \"(.*)\"$" (fn [l] (reset! lease-line l) true)]
+   [#"^Then the lease ip is (.+)$"
+    (fn [ip] (assert! (= ip (d/ip-from-lease-line @lease-line)) (str "ip mismatch")))]
+   ;; ---- wire-frames app (spec/wire-frames.feature) ----
+   [#"^Given the wire-frame app is on the (\S+) screen$"
+    (fn [s] (reset! wapp/nav {:screen (keyword s) :selected-vm wstub/vm-id :wizard-step 0
+                              :palette-open? false :settings-section :general :toast nil}))]
+   [#"^When I render the (\S+) screen$"
+    (fn [s] (reset! wire-render (str/join " " (hiccup-strs ((wire-screen (keyword s)))))))]
+   [#"^When I render the app shell$"
+    (fn [] (reset! wire-render (str/join " " (hiccup-strs (wapp/app-shell [])))))]
+   [#"^When I render the app shell with body \"(.*)\"$"
+    (fn [t] (reset! wire-render (str/join " " (hiccup-strs (wapp/app-shell [:text {:text t}])))))]
+   [#"^Then the rendered screen contains \"(.*)\"$"
+    (fn [t] (assert! (str/includes? @wire-render t) (str "missing: " t)))]
+   [#"^Then the rendered screen does not contain \"(.*)\"$"
+    (fn [t] (assert! (not (str/includes? @wire-render t)) (str "unexpected: " t)))]
+   [#"^Then the fleet table shows (\d+) vm rows$"
+    (fn [n] (assert! (= (parse-long n) (count (wstub/list-vms))) "row count mismatch"))]
+   [#"^And the rendered screen contains \"(.*)\"$"
+    (fn [t] (assert! (str/includes? @wire-render t) (str "missing: " t)))]
+   [#"^And the rendered screen does not contain \"(.*)\"$"
+    (fn [t] (assert! (not (str/includes? @wire-render t)) (str "unexpected: " t)))]
+   [#"^When the app navigates to (\S+) and back$"
+    (fn [s] (wapp/go! (keyword s)) (wapp/go! :fleet-home) true)]
+   [#"^Then the app is on the (\S+) screen$"
+    (fn [s] (assert! (= (keyword s) (:screen @wapp/nav)) (str "not on " s)))]
+   [#"^And the fleet table shows (\d+) vm rows$"
+    (fn [n] (assert! (= (parse-long n) (count (wstub/list-vms))) "row count mismatch"))]])

@@ -7,7 +7,8 @@
             [jolt.hyperjay.cards :as cards]
             [jolt.hyperjay.pages :as pages]
             [jolt.hyperjay.tokens :as tok]
-            [jolt.hyperjay.icons :as icons]))
+            [jolt.hyperjay.icons :as icons]
+            [jolt.hyperjay.fleet :as fleet]))
 
 (def ^:private nav-items ["Home" "Gallery" "Server" "Settings"])
 
@@ -40,6 +41,7 @@
    [:vbox {:gap 16 :pad 24 :hexpand true}
     [:row {:gap 8 :align :center}
      [:label {:label "Virtual Machines"}]
+     [:label {:label (fleet/summary-str @loom/vms)}]
      [:secondary {:text (str "VMs: " (count @loom/vms) " · cpu: " (.availableProcessors (Runtime/getRuntime)) " · ram free: " (int (/ (.freeMemory (Runtime/getRuntime)) 1048576)) " MiB")}]
      [:button {:label "Create a New Virtual Machine"
                :on-click #(let [vm (loom/start! (first (cards/card-ids)))]
