@@ -55,3 +55,39 @@
 (defn console-text [id] "[stub console] alpine-dev login: root\n# ")
 
 (defn settings [] {:theme :dark :log-level :info :refresh-ms 1000 :kitty-blit? true})
+
+;; ---- stub backends for wired action handlers (tasks faraday-wire-01..11) ----
+
+(def sandboxes (atom []))
+(defn run-sandbox! [draft]
+  (let [id (str "sb-" (count @sandboxes))]
+    (swap! sandboxes conj (assoc draft :id id :phase :running))
+    id))
+
+(defn create-vm! [name image]
+  (let [id (str "stub-vm-" (inc (count @vms)))]
+    (swap! vms conj {:id id :name name :state :stopped :os "linux" :arch "x86_64"
+                     :mem-mib 2048 :cpus 2 :disk-mib 8192 :ip nil :uptime-secs 0 :image image})
+    id))
+
+(defn choose-path! [] "/home/jm/flake.nix")
+
+(def builds (atom []))
+(defn build-flake! [f]
+  (let [id (str "build-" (count @builds))]
+    (swap! builds conj {:id id :phase :building :source f})
+    id))
+
+(def tokens (atom []))
+(defn create-token! [draft] (swap! tokens conj draft) (:name draft))
+(defn mint-vm-token! [] (str "hjay-vm-" (System/currentTimeMillis)))
+
+(def policies (atom []))
+(defn save-policy! [draft]
+  (let [id (str "pol-" (count @policies))]
+    (swap! policies conj (assoc draft :id id :validation :valid))
+    id))
+(defn duplicate-policy! [draft]
+  (save-policy! (assoc draft :name (str (:name draft) "-copy"))))
+
+(defn copy-to-clipboard! [s] (println "clipboard:" s) s)

@@ -51,7 +51,7 @@
    [:segmented {:items ["linux" "windows"] :index ({:linux 0 :windows 1} (:os @new-vm))
                 :on-change #(swap! new-vm assoc :os ([:linux :windows] %))}]
    [:text {:text (str "mem " (:mem-mib @new-vm) " MiB, " (:cpus @new-vm) " cpus")}]
-   [:button {:label "Create" :variant :primary :on-click #(go! :fleet-home)}]
+   [:button {:label "Create" :variant :primary :on-click #(do (vm/create-vm! (str "vm-" (inc (count (vm/list-vms)))) "alpine") (go! :fleet-home))}]
    [stub-note :create-vm]])
 
 ;; ---- 02 fleet-home + vm-toolbar ------------------------------------------
@@ -203,7 +203,7 @@
      [:row {:gap 8}
       [:button {:label "Cancel" :on-click #(swap! sandboxes-state assoc :run-dialog-open? false)}]
       [:button {:label "Run sandbox" :variant :primary
-                :on-click #(swap! sandboxes-state assoc :run-dialog-open? false)}]]
+                :on-click #(do (vm/run-sandbox! (:draft @sandboxes-state)) (swap! sandboxes-state update :items conj (assoc (:draft @sandboxes-state) :id (str "sb-" (count (:items @sandboxes-state))) :phase :running)) (swap! sandboxes-state assoc :run-dialog-open? false))}]]
      [stub-note :sandbox-run-dialog]]))
 
 ;; ---- 14 flake-builder ------------------------------------------------------
@@ -222,20 +222,20 @@
                   :on-change #(swap! flake-state assoc :source-kind ([:url :path :inline] %))}]
      (case (:source-kind f)
        :url [:input {:label "Flake URL" :value (:url f) :on-change #(swap! flake-state assoc :url %)}]
-       :path [:row {:gap 8} [:text {:text (str "path: " (:path f))} [:button {:label "Choose…" :on-click (fn [_] nil)}]]]
+       :path [:row {:gap 8} [:text {:text (str "path: " (:path f))} [:button {:label "Choose…" :on-click #(swap! flake-state assoc :path (vm/choose-path!))}]]]
        :inline [:input {:label "Inline flake.nix" :value (:inline-nix f) :on-change #(swap! flake-state assoc :inline-nix %)}])
      [:row {:gap 8}
       [:input {:label "Output" :value (:output-draft f)
                :on-change #(swap! flake-state assoc :output-draft %)}]
-      [:button {:label "Add" :on-click #(swap! flake-state update :outputs conj (:output-draft f))}]]
+      [:button {:label "Add" :on-click #(swap! flake-state (fn [s] (-> s (update :outputs conj (:output-draft s)) (assoc :output-draft ""))))}]]
      (for [o (:outputs @flake-state)]
        ^{:key o} [:text {:text (str "output: " o)}])
      [:switch {:label "Allow network during build" :checked (:allow-network? f)
                :on-change #(swap! flake-state assoc :allow-network? %)}]
      [:text {:text "Builds run in a disposable sandbox microVM; network is off by default."}]
      [:row {:gap 8}
-      [:button {:label "Close" :on-click (fn [_] nil)}]
-      [:button {:label "Build flake image" :variant :primary :on-click (fn [_] nil)}]]
+      [:button {:label "Close" :on-click #(swap! flake-state assoc :building? false :log "")}]
+      [:button {:label "Build flake image" :variant :primary :on-click #(do (vm/build-flake! @flake-state) (swap! flake-state assoc :building? true :log "build started"))}]]
      [stub-note :flake-builder]]))
 
 ;; ---- 15 agent-access-settings / 16 agent-access-tab ------------------------
@@ -261,7 +261,7 @@
                :on-change #(swap! agent-state assoc :tls-required? %)}]
      (when (and (= (:bind-mode a) :lan) (not (:tls-required? a)))
        [:text {:text "LAN exposure without TLS is blocked."}])
-     [:row {:gap 8} [:button {:label "Create token" :variant :primary :on-click #(swap! agent-state assoc :create-token-open? true)}]]
+     [:row {:gap 8} [:button {:label "Create token" :variant :primary :on-click #(do (vm/create-token! (:token-draft @agent-state)) (swap! agent-state update :tokens conj (:token-draft @agent-state)) (swap! agent-state assoc :create-token-open? false))}]]
      (when (empty? (:tokens a)) [:text {:text "No API tokens — create a scoped token for Faraday."}])
      (for [t (:tokens @agent-state)]
        ^{:key (:name t)} [:row {:gap 8} [:text {:text (str (:name t) " " (:scopes t))} [:icon-button {:icon "trash" :tooltip "Revoke token"}]]])
@@ -282,8 +282,8 @@
        [:column {:gap 4}
         [:text {:text "VM metadata / health / sandboxes / logs (SSE) endpoints listed here"}]
         [:row {:gap 8}
-         [:button {:label "Copy Faraday target" :variant :primary :on-click (fn [_] nil)}]
-         [:button {:label "Mint VM token…" :on-click #(swap! vm-access-state assoc :mint-token-open? true)}]]])
+         [:button {:label "Copy Faraday target" :variant :primary :on-click #(vm/copy-to-clipboard! (str "http://" (name (:bind-mode @agent-state)) ":" (:port @agent-state) "/.well-known/hyperjay-agent"))}]
+         [:button {:label "Mint VM token…" :on-click #(swap! vm-access-state assoc :minted (vm/mint-vm-token!) :mint-token-open? false)}]]])
      [stub-note :agent-access-tab]]))
 
 ;; ---- 17 cedar-policy-manager / 18 cedar-policy-editor ----------------------
@@ -351,8 +351,8 @@
      (when (:syntax-error? c) [:text {:text "Syntax error — save blocked in strict mode."}])
      [:row {:gap 8}
       [:button {:label "Cancel" :on-click #(swap! cedar-state assoc :editor-open? false)}]
-      (when (= (:editor-mode c) :edit) [:button {:label "Duplicate" :on-click (fn [_] nil)}])
-      [:button {:label "Save policy" :variant :primary :on-click #(swap! cedar-state assoc :editor-open? false)}]]
+      (when (= (:editor-mode c) :edit) [:button {:label "Duplicate" :on-click #(vm/duplicate-policy! (:draft @cedar-state))}])
+      [:button {:label "Save policy" :variant :primary :on-click #(do (vm/save-policy! (:draft @cedar-state)) (swap! cedar-state update :policies conj (assoc (:draft @cedar-state) :id (str "pol-" (count (:policies @cedar-state))) :validation :valid)) (swap! cedar-state assoc :editor-open? false))}]]
      [stub-note :cedar-policy-editor]])))
 
 ;; ---- router ---------------------------------------------------------------
