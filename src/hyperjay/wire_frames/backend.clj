@@ -20,6 +20,8 @@
 (defn delete-snapshot! [id name] (if (available?) (live/delete-snapshot! id name) (stub/delete-snapshot! id name)))
 (defn list-devices [id] (if (available?) (live/list-devices id) (stub/list-devices id)))
 (defn console-text [id] (if (available?) (live/console-text id) (stub/console-text id)))
+(defn copy-to-clipboard! [s] (stub/copy-to-clipboard! s))
+(defn device-toggle! [id] (stub/device-toggle! id))
 (defn send-key! [id k] (if (available?) (live/send-key! id k) nil))
 (defn images [] (if (available?) (live/images) []))
 (defn lease-ip [mac] (if (available?) (live/lease-ip mac) nil))
