@@ -146,13 +146,22 @@
 (defn rerun-sandbox! [id]
   (try (when-let [s (@sandboxes id)] (sbx/warm! s)) (catch Exception _ nil))
   (stub/rerun-sandbox! id))
-(defn build-flake! [f] (stub/build-flake! f))
+(defn build-flake! [f]
+  (try (let [s (sbx/make-sandbox {:image "nixpkgs"})]
+         (sbx/exec! s (str "nix build " (:path f)))
+         (swap! app-state update :builds conj {:path (:path f) :phase :built})
+         (save-store! @app-state))
+       (catch Exception _ nil))
+  (stub/build-flake! f))
 (defn add-output! [] (stub/add-output!))
 (defn create-token! [draft]
   (swap! app-state update :tokens conj draft) (save-store! @app-state)
   (stub/create-token! draft))
 
-(defn mint-vm-token! [] (stub/mint-vm-token!))
+(defn mint-vm-token! []
+  (let [t (meta/mint-token! (:tokens @app-state))]
+    (swap! app-state assoc :tokens t :minted (last t)) (save-store! @app-state)
+    (last t)))
 
 (defn save-policy! [draft]
   (try (cedar/validate (:source draft) nil) (catch Exception _ nil))
