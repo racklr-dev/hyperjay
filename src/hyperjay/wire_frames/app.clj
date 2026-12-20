@@ -202,6 +202,11 @@
 
 ;; ---- 03 display tab -------------------------------------------------------
 
+(def test-state
+  "Atom the headless matrix reads via :expect :state; display-tab sets
+  :renderer from gl availability."
+  (atom {:renderer :sw}))
+
 (defn display-tab []
   (let [v (sel)]
     [:column {:pad 16 :gap 12}
@@ -216,9 +221,9 @@
      (case (:state v)
        :running [:box {:width 960 :height 540} [:canvas-controls {:id "scanout"}
                  (if (gl/available?)
-                   [:image {:tex (gl/ensure-tex 1920 1080)
+                   (do (swap! test-state assoc :renderer :gl) [:image {:tex (gl/ensure-tex 1920 1080)
                             :width {:kind 1 :value 1920}
-                            :height {:kind 1 :value 1080}}]
+                            :height {:kind 1 :value 1080}}])
                    (if-let [f (vm/frame)]
                      [:text {:text (str "[guest frame "
                                         (if (map? f) (str (:width f) "x" (:height f)) "live") "]")}]

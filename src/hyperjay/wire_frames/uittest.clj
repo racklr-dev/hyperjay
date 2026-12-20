@@ -8,6 +8,8 @@
 (defn register! []
   (h/register-view! :hyperjay/bench [app/app])
   (h/register-view! :hyperjay/display [app/app])
+  (h/register-state! :hyperjay/display (fn [path] (get-in @app/test-state path)))
+  (h/register-state! :hyperjay/bench (fn [path] (get-in @app/test-state path)))
   nil)
 
 (register!)
