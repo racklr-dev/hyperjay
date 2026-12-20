@@ -317,7 +317,7 @@
                [[:table-row false]
                 [:table-cell-text {:text (name (:kind d))}]
                 [:table-cell-text {:text (:detail d)}]
-                [:switch {:label (str "Enable " (:name d)) :value true :on-change #(vm/device-toggle! (:id d))}]])
+                [:switch {:label (str "Enable " (:name d)) :checked true :on-change #(vm/device-toggle! (:id d))}]])
               devs))]]))
 
 ;; ---- 08 logs tab ----------------------------------------------------------
@@ -333,7 +333,7 @@
              ^{:key (:ts l)}
              [:text {:text (str (:ts l) " " (name (:level l)) " " (:src l) ": " (:msg l))}]))]
    [:row {:gap 8}
-    [:switch {:label "Follow" :value @follow? :on-change #(reset! follow? %)}]]])
+    [:switch {:label "Follow" :checked @follow? :on-change #(reset! follow? %)}]]])
 
 ;; ---- 09 command palette ---------------------------------------------------
 
@@ -385,7 +385,7 @@
                 [:segmented {:id "set-theme" :items ["dark" "light"]
                              :index ({:dark 0 :light 1} (:theme @settings-state))
                              :on-change #(swap! settings-state assoc :theme ([:dark :light] %))}]
-                [:switch {:label "kitty blit" :value (:kitty-blit? @settings-state)
+                [:switch {:label "kitty blit" :checked (:kitty-blit? @settings-state)
                           :on-change #(swap! settings-state assoc :kitty-blit? %)}]
                 [:number {:id "set-refresh" :label "Refresh (ms)" :value (:refresh-ms @settings-state)
                           :min 250 :max 5000 :step 250}]
