@@ -179,11 +179,11 @@
                   :on-change #(swap! wizard assoc :image (nth (wizard-image-list) %))}]
         [:progress {:value 0.6}]]
      4 [:column {:gap 8}
-        [:switch {:label "Virtualize storage" :value (:storage? @wizard)
+        [:switch {:label "Virtualize storage"
                   :on-change #(swap! wizard assoc :storage? %)}]
         [:text {:text "qcow2, 8 GiB default"}]]
      5 [:column {:gap 8}
-        [:switch {:label "Share with host" :value (:share? @wizard)
+        [:switch {:label "Share with host"
                   :on-change #(swap! wizard assoc :share? %)}]
         [:checkbox {:label "Read-only"}]]
      6 [:column {:gap 8}
@@ -212,7 +212,7 @@
     [:column {:pad 16 :gap 12}
      [:row {:gap 8 :align :center}
       [:heading {:text (str "Display — " (:name v)) :level 3}]
-      [:status-tag {:label (name (:state v))
+      [:status-tag {:label (name (or (:state v) :unknown))
                     :status (case (:state v)
                               :running :success
                               :stopped :pending
