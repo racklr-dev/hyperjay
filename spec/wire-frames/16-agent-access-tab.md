@@ -151,3 +151,8 @@ Copy button for `target_json` uses either `cui_copy_button` with the buffer or t
 
 ---
 
+
+## covered-by-writ (tbd)
+- Copy target -> stub copy-to-clipboard!
+- Mint token  -> pure/mint-vm-token (assoc :minted)
+TBD: prove mint sets :minted to a non-nil string.

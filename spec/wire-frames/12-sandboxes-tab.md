@@ -284,3 +284,10 @@ Supervisor side: `(jolt-sandbox/exec! {:image ..., :runtime ..., :entrypoint ...
 </wireframe>
 ```
 
+
+## covered-by-writ (tbd)
+Action side effects isolated as pure formalisms in hyperjay.wire-frames.pure:
+- run-sandbox  -> pure/run-sandbox   (conj sandbox, guard map?)
+- cancel       -> pure/cancel-sandbox (remove by id)
+- rerun        -> pure/rerun-sandbox  (clone by id)
+TBD: prove count-monotonic + id-preserving laws.

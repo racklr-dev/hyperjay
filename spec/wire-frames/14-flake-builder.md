@@ -233,3 +233,9 @@ Security gate: `flake-build-network-default-off` and `flake-build-runs-in-sandbo
 
 ---
 
+
+## covered-by-writ (tbd)
+- Choose…    -> stub choose-path! (canned)
+- Build      -> pure/build-flake  (sets :building? :log)
+- Add output -> pure/add-output   (conj + clear draft)
+TBD: prove add-output clears :output-draft and appends.
