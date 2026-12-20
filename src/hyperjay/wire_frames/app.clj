@@ -1,0 +1,397 @@
+(ns hyperjay.wire-frames.app
+  "The full wire-frame CUI app: one screen per spec/wire-frames/*.md, over the
+  stubbed VM (hyperjay.wire-frames.stub-vm). Pixel-perfect surface, no real VM.
+  Renders natively through glimmer-cui (g/run) and headless for shots."
+  (:require [glimmer.ratom :as r]
+            [hyperjay.wire-frames.stub-vm :as vm]))
+
+;; ---- navigation state -----------------------------------------------------
+
+(def screens
+  [:app-shell :fleet-home :create-vm :vm-toolbar :display :console
+   :inspector :snapshots :devices :logs :command-palette :settings
+   :feedback-patterns])
+
+(defonce nav
+  (r/atom {:screen :fleet-home :selected-vm vm/vm-id :wizard-step 0
+           :palette-open? false :settings-section :general :toast nil}))
+
+(defn go! [s] (swap! nav assoc :screen s))
+(defn select-vm! [id] (swap! nav assoc :selected-vm id :screen :display))
+(defn toast! [msg] (swap! nav assoc :toast msg))
+
+(defn- sel [] (vm/get-vm (:selected-vm @nav)))
+
+;; ---- 00 app shell ---------------------------------------------------------
+
+(defn- title-bar []
+  [:row {:pad 8 :gap 8 :align :center}
+   [:heading {:text "Hyperjay" :level 2}]
+   [:badge {:text "stub VM"}]
+   [:spacer]
+   [:button {:label "Cmd+K" :variant :ghost
+             :on-click #(swap! nav assoc :palette-open? true)}]])
+
+(defn- sidebar []
+  [:column {:pad 12 :gap 2 :min-width 220}
+   [:nav-section {:title "Fleet"}]
+   [:nav-item {:label "Home" :icon :house :selected (= :fleet-home (:screen @nav))
+               :on-click #(go! :fleet-home)}]
+   [:nav-item {:label "Create VM" :icon :plus :selected (= :create-vm (:screen @nav))
+               :on-click #(go! :create-vm)}]
+   [:nav-section {:title "VM"}]
+   [:nav-item {:label "Display" :icon :monitor :selected (= :display (:screen @nav))
+               :on-click #(go! :display)}]
+   [:nav-item {:label "Console" :icon :terminal :selected (= :console (:screen @nav))
+               :on-click #(go! :console)}]
+   [:nav-item {:label "Inspector" :icon :search :selected (= :inspector (:screen @nav))
+               :on-click #(go! :inspector)}]
+   [:nav-item {:label "Snapshots" :icon :camera :selected (= :snapshots (:screen @nav))
+               :on-click #(go! :snapshots)}]
+   [:nav-item {:label "Devices" :icon :cpu :selected (= :devices (:screen @nav))
+               :on-click #(go! :devices)}]
+   [:nav-item {:label "Logs" :icon :list :selected (= :logs (:screen @nav))
+               :on-click #(go! :logs)}]
+   [:separator]
+   [:nav-item {:label "Settings" :icon :settings :selected (= :settings (:screen @nav))
+               :on-click #(go! :settings)}]
+   [:nav-item {:label "Feedback" :icon :bell :selected (= :feedback-patterns (:screen @nav))
+               :on-click #(go! :feedback-patterns)}]])
+
+(defn- status-bar []
+  [:status-bar {:id "hyperjay-status"}
+   [:status-bar-text {:text (str (count (vm/list-vms)) " VMs")}]
+   [:status-bar-text {:text "stub backend" :icon :zap :tone :info}]
+   [:status-bar-spacer]
+   [:status-bar-item {:label "100%" :icon :battery :tooltip "host power"}]])
+
+(defn app-shell [body]
+  [:column {:pad 0 :gap 0 :width :fill :height :fill}
+   [title-bar]
+   [:separator]
+   [:row {:gap 0 :height :fill}
+    [sidebar]
+    [:separator]
+    [:scroll {:id "main" :height :fill :pad 16} body]]
+   [status-bar]])
+
+;; ---- 02 fleet home --------------------------------------------------------
+
+(defn- vm-row [v]
+  [[:table-row {:selected (= (:id v) (:selected-vm @nav))}]
+   [:table-cell-text {:text (:name v)}]
+   [:table-cell-text {:text (name (:state v))}]
+   [:table-cell-text {:text (str (:mem-mib v))}]
+   [:table-cell-text {:text (str (:cpus v))}]
+   [:table-cell-text {:text (or (:ip v) "-")}]])
+
+(declare vm-toolbar)
+
+(defn fleet-home []
+  [:column {:pad 16 :gap 12}
+   [:row {:gap 8 :align :center}
+    [:heading {:text "Fleet" :level 2}]
+    [:status-tag {:label (str (count (vm/list-vms)) " running") :status :success}]
+    [:spacer]
+    [:button {:label "New VM" :icon :plus :variant :primary :on-click #(go! :create-vm)}]]
+   (if (seq (vm/list-vms))
+     [:table {:id "fleet"
+              :columns [{:title "Name" :width 220 :sortable true}
+                        {:title "State" :width 120}
+                        {:title "Mem MiB" :width 100}
+                        {:title "CPUs" :width 80}
+                        {:title "IP" :width 160}]}
+      (doall (mapcat vm-row (vm/list-vms)))]
+     [:empty-state {:title "No VMs" :icon :server :description "Create one to see it here."
+                    :action "New VM"}])
+   [vm-toolbar]])
+
+;; ---- vm-toolbar fragment --------------------------------------------------
+
+(defn vm-toolbar []
+  (let [v (sel)]
+    [:toolbar {:id "vm-toolbar"}
+     [:toolbar-button {:icon :play :tooltip "Start" :on-click #(vm/start-vm (:id v))}]
+     [:toolbar-button {:icon :square :tooltip "Stop" :on-click #(vm/stop-vm (:id v))}]
+     [:toolbar-button {:icon :trash-2 :tooltip "Delete" :on-click #(vm/delete-vm (:id v))}]
+     [:toolbar-separator]
+     [:menu {:label "More" :icon :ellipsis}
+      [:menu-item {:label "Restart"}]
+      [:menu-item {:label "Duplicate"}]
+      [:menu-separator]
+      [:menu-item {:label "Rename"}]]]))
+
+;; ---- 01 create-vm wizard --------------------------------------------------
+
+(defonce wizard (r/atom {:name "" :os :linux :mem-mib 2048 :cpus 2 :image "alpine:latest"
+                         :storage? true :share? false :step 0}))
+
+(def wizard-steps [:basics :os :resources :image :storage :sharing :review])
+
+(defn- stepper []
+  [:stepper {:id "wiz" :step (:step @wizard) :steps (mapv name wizard-steps)}])
+
+(defn create-vm []
+  [:column {:pad 16 :gap 12 :max-width 720}
+   [:heading {:text "Create VM" :level 2}]
+   [stepper]
+   (case (:step @wizard)
+     0 [:column {:gap 8}
+        [:input {:id "wiz-name" :label "Name" :value (:name @wizard)
+                 :on-change #(swap! wizard assoc :name %)}]
+        [:alert {:title "Name is required" :description "Pick something memorable." :tone :warning}]]
+     1 [:column {:gap 8}
+        [:heading {:text "Guest OS" :level 4}]
+        [:radio-cards {:id "wiz-os" :value (:os @wizard)
+                       :items [{:value :linux :label "Linux" :icon :terminal}
+                               {:value :windows :label "Windows" :icon :grid-3x3}]
+                       :on-change #(swap! wizard assoc :os %)}]]
+     2 [:column {:gap 8}
+        [:number {:id "wiz-mem" :label "Memory (MiB)" :value (:mem-mib @wizard)
+                  :min 512 :max 65536 :step 512
+                  :on-change #(swap! wizard assoc :mem-mib %)}]
+        [:number {:id "wiz-cpus" :label "CPUs" :value (:cpus @wizard)
+                  :min 1 :max 16 :step 1
+                  :on-change #(swap! wizard assoc :cpus %)}]]
+     3 [:column {:gap 8}
+        [:select {:id "wiz-image" :label "Image" :value (:image @wizard)
+                  :items ["alpine:latest" "debian:bookworm" "nixpkgs" "windows-server"]
+                  :on-change #(swap! wizard assoc :image %)}]
+        [:progress {:value 0.6}]]
+     4 [:column {:gap 8}
+        [:switch {:label "Virtualize storage" :checked (:storage? @wizard)
+                  :on-change #(swap! wizard assoc :storage? %)}]
+        [:text {:text "qcow2, 8 GiB default"}]]
+     5 [:column {:gap 8}
+        [:switch {:label "Share with host" :checked (:share? @wizard)
+                  :on-change #(swap! wizard assoc :share? %)}]
+        [:checkbox {:label "Read-only"}]]
+     6 [:column {:gap 8}
+        [:inspector {:id "wiz-review"}
+         [:text {:text (str "name " (:name @wizard) " os " (name (:os @wizard))
+                            " mem " (:mem-mib @wizard) " cpus " (:cpus @wizard)
+                            " image " (:image @wizard))}]]
+        [:confirm-button {:label "Create" :variant :primary :icon :check}]])
+   [:row {:gap 8 :justify :end}
+    [:button {:label "Back" :variant :ghost :disabled (= 0 (:step @wizard))
+              :on-click #(swap! wizard update :step dec)}]
+    [:button {:label "Next" :variant :primary
+              :disabled (= 6 (:step @wizard))
+              :on-click #(swap! wizard update :step inc)}]
+    [:button {:label "Cancel" :variant :ghost :on-click #(go! :fleet-home)}]]])
+
+;; ---- 03 display tab -------------------------------------------------------
+
+(defn display-tab []
+  (let [v (sel)]
+    [:column {:pad 16 :gap 12}
+     [:row {:gap 8 :align :center}
+      [:heading {:text (str "Display — " (:name v)) :level 3}]
+      [:status-tag {:label (name (:state v))
+                    :status (case (:state v)
+                              :running :success
+                              :stopped :pending
+                              :error :failed
+                              :custom)}]]
+     (case (:state v)
+       :running [:box {:width 960 :height 540} [:canvas-controls {:id "scanout"}
+                 [:text {:text "[stub framebuffer 1920x1080]"}]]]
+       :booting [:column {:gap 8 :align :center}
+                 [:spinner {:size 32}]
+                 [:text {:text "booting..."}]
+                 [:button {:label "Cancel" :variant :ghost}]]
+       :error [:column {:gap 8}
+               [:alert {:title "Display error" :description "drm modeset failed." :tone :danger
+                        :dismissible false}]
+               [:button {:label "Retry" :icon :refresh-cw :variant :outline}]]
+       [:empty-state {:title "VM stopped" :icon :monitor
+                      :description "Start the VM to see its display." :action "Start"}])
+     [:row {:gap 8}
+      [:kbd {:keys "Ctrl+Alt"}]
+      [:text {:text " release input"}]
+      [:status-tag {:label "Input captured" :status :in-progress :icon :keyboard}]]]))
+
+;; ---- 04 console tab -------------------------------------------------------
+
+(defn console-tab []
+  [:column {:pad 16 :gap 8}
+   [:row {:gap 8 :align :center}
+    [:heading {:text "Console" :level 3}]
+    [:segmented {:id "console-mode" :items ["serial" "gui"] :index 0}]
+    [:spacer]
+    [:icon-button {:icon :copy :tooltip "Copy"}]
+    [:icon-button {:icon :x :tooltip "Clear"}]]
+   [:scroll {:id "console" :height 320}
+    [:text {:text (vm/console-text (:selected-vm @nav))}]]])
+
+;; ---- 05 inspector tab -----------------------------------------------------
+
+(defn inspector-tab []
+  (let [v (sel)]
+    [:column {:pad 16 :gap 12 :max-width 760}
+     [:heading {:text "Inspector" :level 3}]
+     [:accordion {:title "Overview" :open true}
+      [:inspector {:id "insp-overview"}
+       [:text {:text (str "os " (:os v) "  arch " (:arch v))}]
+       [:text {:text (str "mem " (:mem-mib v) " MiB  cpus " (:cpus v))}]
+       [:text {:text (str "disk " (:disk-mib v) " MiB  ip " (or (:ip v) "-"))}]]]
+     [:accordion {:title "Raw EDN" :open false}
+      [:code-block {:id "insp-edn"
+                    :code (pr-str (dissoc v :uptime-secs))}]]
+     [:accordion {:title "Uptime" :open true}
+      [:metric {:label "Uptime" :value (:uptime-secs v)}]]]))
+
+;; ---- 06 snapshots tab -----------------------------------------------------
+
+(defn snapshots-tab []
+  (let [snaps (vm/list-snapshots (:selected-vm @nav))]
+    [:column {:pad 16 :gap 12}
+     [:row {:gap 8 :align :center}
+      [:heading {:text "Snapshots" :level 3}]
+      [:spacer]
+      [:filter-bar {:id "snap-filter" :placeholder "Filter"}]
+      [:button {:label "Take" :icon :camera :variant :primary}]]
+     (if (seq snaps)
+       [:table {:id "snaps"
+                :columns [{:title "Name" :width 240} {:title "Taken" :width 220}
+                          {:title "Size MiB" :width 120} {:title "" :width 80}]}
+        (doall (mapcat (fn [s]
+                 [[:table-row false]
+                  [:table-cell-text {:text (:name s)}]
+                  [:table-cell-text {:text (:ts s)}]
+                  [:table-cell-text {:text (str (:size-mib s))}]
+                  [:confirm-popover {:id (str "del-" (:id s)) :title "Delete snapshot?"
+                                     :confirm-label "Delete" :danger true}]])
+                snaps))]
+       [:empty-state {:title "No snapshots" :icon :camera
+                      :description "Take one before the next upgrade." :action "Take"}])]))
+
+;; ---- 07 devices tab -------------------------------------------------------
+
+(defn devices-tab []
+  (let [devs (vm/list-devices (:selected-vm @nav))]
+    [:column {:pad 16 :gap 12}
+     [:row {:gap 8 :align :center}
+      [:heading {:text "Devices" :level 3}]
+      [:segmented {:id "dev-filter" :items ["all" "usb" "net"] :index 0}]]
+     [:table {:id "devices"
+              :columns [{:title "Kind" :width 140} {:title "Detail" :width 320}
+                        {:title "Attached" :width 120}]}
+      (doall (mapcat (fn [d]
+               [[:table-row false]
+                [:table-cell-text {:text (name (:kind d))}]
+                [:table-cell-text {:text (:detail d)}]
+                [:switch {:label "" :checked true}]])
+              devs))]]))
+
+;; ---- 08 logs tab ----------------------------------------------------------
+
+(defn logs-tab []
+  [:column {:pad 16 :gap 8}
+   [:row {:gap 8 :align :center}
+    [:heading {:text "Logs" :level 3}]
+    [:segmented {:id "log-level" :items ["all" "info" "warn" "error"] :index 0}]]
+   [:filter-bar {:id "log-filter" :placeholder "grep"}]
+   [:scroll {:id "logs" :height 360}
+    (doall (for [l (vm/tail-logs (:selected-vm @nav) 50)]
+             ^{:key (:ts l)}
+             [:text {:text (str (:ts l) " " (name (:level l)) " " (:src l) ": " (:msg l))}]))]
+   [:row {:gap 8}
+    [:switch {:label "Follow" :checked true}]]])
+
+;; ---- 09 command palette ---------------------------------------------------
+
+(def palette-commands
+  [{:title "Go: Fleet" :icon :house :group "Navigate" :shortcut "Cmd+1"}
+   {:title "Go: Create VM" :icon :plus :group "Navigate"}
+   {:title "Go: Display" :icon :monitor :group "Navigate"}
+   {:title "Go: Console" :icon :terminal :group "Navigate"}
+   {:title "Go: Logs" :icon :list :group "Navigate"}
+   {:title "Go: Settings" :icon :settings :group "Navigate"}
+   {:title "Start VM" :icon :play :group "VM"}
+   {:title "Stop VM" :icon :square :group "VM"}
+   {:title "Take snapshot" :icon :camera :group "VM"}
+   {:title "Toggle theme" :icon :palette :group "View"}])
+
+(defn command-palette []
+  [:command-palette {:open (:palette-open? @nav) :commands palette-commands}])
+
+;; ---- 10 settings ----------------------------------------------------------
+
+(defonce settings-state (r/atom (vm/settings)))
+
+(defn settings []
+  [:row {:pad 16 :gap 16 :height :fill}
+   [:column {:gap 2 :min-width 200}
+    [:nav-section {:title "Settings"}]
+    [:nav-item {:label "General" :selected (= :general (:settings-section @nav))
+                :on-click #(swap! nav assoc :settings-section :general)}]
+    [:nav-item {:label "Display" :selected (= :display (:settings-section @nav))
+                :on-click #(swap! nav assoc :settings-section :display)}]
+    [:nav-item {:label "Shortcuts" :selected (= :shortcuts (:settings-section @nav))
+                :on-click #(swap! nav assoc :settings-section :shortcuts)}]]
+   [:column {:gap 12 :max-width 640}
+    (case (:settings-section @nav)
+      :general [:column {:gap 10}
+                [:heading {:text "General" :level 3}]
+                [:segmented {:id "set-theme" :items ["dark" "light"]
+                             :index ({:dark 0 :light 1} (:theme @settings-state))
+                             :on-change #(swap! settings-state assoc :theme ([:dark :light] %))}]
+                [:switch {:label "kitty blit" :checked (:kitty-blit? @settings-state)
+                          :on-change #(swap! settings-state assoc :kitty-blit? %)}]
+                [:number {:id "set-refresh" :label "Refresh (ms)" :value (:refresh-ms @settings-state)
+                          :min 250 :max 5000 :step 250}]]
+      :display [:column {:gap 10}
+                [:heading {:text "Display" :level 3}]
+                [:text {:text "Framebuffer scale, vsync, scanout backend."}]]
+      :shortcuts [:column {:gap 10}
+                  [:heading {:text "Shortcuts" :level 3}]
+                  [:shortcut-recorder {:id "set-cmdk" :keys "Cmd+K"}]
+                  [:kbd {:keys "Ctrl+Alt"}]
+                  [:text {:text " release input"}]])]])
+
+;; ---- 11 feedback patterns -------------------------------------------------
+
+(defn feedback-patterns []
+  [:column {:pad 16 :gap 12 :max-width 720}
+   [:heading {:text "Feedback patterns" :level 3}]
+   [:banner {:text "Update available" :open true :tone :info :action "Update" :dismissible true}]
+   [:alert {:title "Disk nearly full" :description "8 GiB qcow2 at 92%." :tone :warning :dismissible true}]
+   [:row {:gap 12 :align :center}
+    [:status-spinner {:id "fb-busy" :status :busy}]
+    [:status-spinner {:id "fb-ok" :status :success}]
+    [:status-spinner {:id "fb-err" :status :error}]
+    [:spinner {:size 24}]]
+   [:row {:gap 8}
+    [:status-tag {:label "pending" :status :pending}]
+    [:status-tag {:label "success" :status :success}]
+    [:status-tag {:label "failed" :status :failed}]
+    [:badge {:text "3"}]]
+   [:empty-state {:title "Nothing here" :icon :inbox :description "Empty region." :action "Reload"}]
+   [:skeleton-group {}
+    [:skeleton {:height 16}]
+    [:skeleton {:height 16}]]
+   [:problems {:id "fb-problems"
+                     :diags [{:severity :error :message "modeset failed" :file "gpu.c" :line 41}
+                                   {:severity :warning :message "dhcp retry" :file "net.c" :line 7}]}]])
+
+;; ---- router ---------------------------------------------------------------
+
+(defn app []
+  (let [s (:screen @nav)]
+    [:column {:width :fill :height :fill}
+     (app-shell
+      (case s
+        :fleet-home [fleet-home]
+        :create-vm [create-vm]
+        :vm-toolbar [vm-toolbar]
+        :display [display-tab]
+        :console [console-tab]
+        :inspector [inspector-tab]
+        :snapshots [snapshots-tab]
+        :devices [devices-tab]
+        :logs [logs-tab]
+        :settings [settings]
+        :feedback-patterns [feedback-patterns]
+        [fleet-home]))
+     (when (:palette-open? @nav) [command-palette])]))
