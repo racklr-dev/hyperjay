@@ -35,6 +35,10 @@
       (live/gpu-sink {:width 4 :height 4})
       (is (> (live/frame-sig) s0)))))
 
+(defn -main []
+  (renderer-variant) (state-branches) (damage-sig-advances) (blit-paths)
+  (println :matrix-ok))
+
 (deftest blit-paths
   (testing "kitty and ansi blit both reach the stream"
     (let [k (java.io.StringWriter.) a (java.io.StringWriter.)]

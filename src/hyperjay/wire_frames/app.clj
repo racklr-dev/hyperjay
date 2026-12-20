@@ -22,6 +22,12 @@
            :palette-open? false :settings-section :general :toast nil}))
 
 (defn go! [s] (swap! nav assoc :screen s))
+(defonce console-mode (r/atom :serial))
+(defonce console-buffer (r/atom ""))
+(defonce dev-filter (r/atom :all))
+(defonce log-level (r/atom :all))
+(defonce follow? (r/atom true))
+
 (defn select-vm! [id] (swap! nav assoc :selected-vm id :screen :display))
 (defn toast! [msg] (swap! nav assoc :toast msg))
 
@@ -220,11 +226,11 @@
        :booting [:column {:gap 8 :align :center}
                  [:spinner {:size 32}]
                  [:text {:text "booting..."}]
-                 [:button {:label "Cancel" :variant :ghost}]]
+                 [:button {:label "Cancel" :variant :ghost :on-click #(go! :fleet-home)}]]
        :error [:column {:gap 8}
                [:alert {:title "Display error" :description "drm modeset failed." :tone :danger
                         :dismissible false}]
-               [:button {:label "Retry" :icon :refresh-cw :variant :outline}]]
+               [:button {:label "Retry" :icon :refresh-cw :variant :outline :on-click #(swap! nav assoc :screen :display)}]]
        [:empty-state {:title "VM stopped" :icon :monitor
                       :description "Start the VM to see its display." :action "Start"}])
      [:row {:gap 8}
@@ -238,10 +244,10 @@
   [:column {:pad 16 :gap 8}
    [:row {:gap 8 :align :center}
     [:heading {:text "Console" :level 3}]
-    [:segmented {:id "console-mode" :items ["serial" "gui"] :index 0}]
+    [:segmented {:id "console-mode" :items ["serial" "gui"] :index ({:serial 0 :gui 1} @console-mode) :on-change #(reset! console-mode ([:serial :gui] %))}]
     [:spacer]
-    [:icon-button {:icon :copy :tooltip "Copy"}]
-    [:icon-button {:icon :x :tooltip "Clear"}]]
+    [:icon-button {:icon :copy :tooltip "Copy" :on-click #(vm/copy-to-clipboard! (vm/console-text (:selected-vm @nav)))}]
+    [:icon-button {:icon :x :tooltip "Clear" :on-click #(reset! console-buffer "")}]]
    [:scroll {:id "console" :height 320}
     [:text {:text (vm/console-text (:selected-vm @nav))}]]
    [:input {:id "console-key" :placeholder "send key to guest" :value ""
@@ -298,7 +304,7 @@
     [:column {:pad 16 :gap 12}
      [:row {:gap 8 :align :center}
       [:heading {:text "Devices" :level 3}]
-      [:segmented {:id "dev-filter" :items ["all" "usb" "net"] :index 0}]]
+      [:segmented {:id "dev-filter" :items ["all" "usb" "net"] :index ({:all 0 :usb 1 :net 2} @dev-filter) :on-change #(reset! dev-filter ([:all :usb :net] %))}]]
      [:table {:id "devices"
               :columns [{:title "Kind" :width 140} {:title "Detail" :width 320}
                         {:title "Attached" :width 120}]}
@@ -306,7 +312,7 @@
                [[:table-row false]
                 [:table-cell-text {:text (name (:kind d))}]
                 [:table-cell-text {:text (:detail d)}]
-                [:switch {:label "" :value true}]])
+                [:switch {:label "" :value true :on-change #(vm/device-toggle! (:id d))}]])
               devs))]]))
 
 ;; ---- 08 logs tab ----------------------------------------------------------
@@ -315,14 +321,14 @@
   [:column {:pad 16 :gap 8}
    [:row {:gap 8 :align :center}
     [:heading {:text "Logs" :level 3}]
-    [:segmented {:id "log-level" :items ["all" "info" "warn" "error"] :index 0}]]
+    [:segmented {:id "log-level" :items ["all" "info" "warn" "error"] :index ({:all 0 :info 1 :warn 2 :error 3} @log-level) :on-change #(reset! log-level ([:all :info :warn :error] %))}]]
    [:filter-bar {:id "log-filter" :placeholder "grep"}]
    [:scroll {:id "logs" :height 360}
     (doall (for [l (vm/tail-logs (:selected-vm @nav) 50)]
              ^{:key (:ts l)}
              [:text {:text (str (:ts l) " " (name (:level l)) " " (:src l) ": " (:msg l))}]))]
    [:row {:gap 8}
-    [:switch {:label "Follow" :value true}]]])
+    [:switch {:label "Follow" :value @follow? :on-change #(reset! follow? %)}]]])
 
 ;; ---- 09 command palette ---------------------------------------------------
 

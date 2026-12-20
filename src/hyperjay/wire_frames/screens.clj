@@ -125,10 +125,12 @@
 
 (defonce palette-open? (r/atom false))
 
+(defonce palette-filter (r/atom ""))
+
 (defn command-palette []
   [:column {:pad 16 :gap 8}
    [:heading {:text "Command palette" :level 3}]
-   [:input {:label "Filter" :value "" :on-change (fn [_] nil)}]
+   [:input {:label "Filter" :value @palette-filter :on-change #(reset! palette-filter %)}]
    (for [s screens]
      ^{:key (str s "-cmd")} [:button {:label (str "go: " (name s)) :on-click #(go! s)}])
    [stub-note :command-palette]])
@@ -176,9 +178,9 @@
      ^{:key (:id sb)}
      [:row {:gap 8}
       [:text {:text (str (:name sb) " " (:runtime sb) " " (name (:phase sb)))}]
-      [:icon-button {:icon "scroll" :tooltip "View logs/result"}]
-      [:icon-button {:icon "x" :tooltip "Cancel"}]
-      [:icon-button {:icon "refresh-cw" :tooltip "Rerun"}]])
+      [:icon-button {:icon "scroll" :tooltip "View logs/result" :on-click #(swap! sandboxes-state assoc :sheet-open? true :sheet-tab :logs)}]
+      [:icon-button {:icon "x" :tooltip "Cancel" :on-click #(do (vm/cancel-sandbox! (:id sb)) (swap! sandboxes-state update :items (fn [xs] (remove (fn [i] (= (:id i) (:id sb))) xs))))}]
+      [:icon-button {:icon "refresh-cw" :tooltip "Rerun" :on-click #(vm/rerun-sandbox! (:id sb))}]])
    [stub-note :sandboxes-tab]])
 
 (defn sandbox-run-dialog []
@@ -264,7 +266,7 @@
      [:row {:gap 8} [:button {:label "Create token" :variant :primary :on-click #(do (vm/create-token! (:token-draft @agent-state)) (swap! agent-state update :tokens conj (:token-draft @agent-state)) (swap! agent-state assoc :create-token-open? false))}]]
      (when (empty? (:tokens a)) [:text {:text "No API tokens — create a scoped token for Faraday."}])
      (for [t (:tokens @agent-state)]
-       ^{:key (:name t)} [:row {:gap 8} [:text {:text (str (:name t) " " (:scopes t))} [:icon-button {:icon "trash" :tooltip "Revoke token"}]]])
+       ^{:key (:name t)} [:row {:gap 8} [:text {:text (str (:name t) " " (:scopes t))} [:icon-button {:icon "trash" :tooltip "Revoke token" :on-click #(vm/revoke-token! (:name t))}]]])
      [:text {:text (str "Discovery URL: http://" (name (:bind-mode a)) ":" (:port a) "/.well-known/hyperjay-agent")}]
      [:text {:text "Copied Faraday configs reference env:HYPERJAY_AGENT_TOKEN, never the token value."}]
      [stub-note :agent-access-settings]]))
@@ -301,7 +303,7 @@
         rows (fn [ps] (map (fn [p] ^{:key (:id p)}
                              [:row {:gap 8}
                               [:text {:text (str (:name p) " " (name (:effect p)) " " (:validation p))}]
-                              [:icon-button {:icon "pencil" :tooltip "Edit"}]])
+                              [:icon-button {:icon "pencil" :tooltip "Edit" :on-click #(swap! cedar-state assoc :editor-mode :edit :editor-open? true)}]])
                            ps))]
     [:column {:pad 16 :gap 8}
      [:heading {:text "Cedar policies" :level 3}]
@@ -327,7 +329,7 @@
              (rows (:policies @cedar-state)))
        :schema [:text {:text "[stub schema editor]"}]
        :test-bench [:column {:gap 4} [:text {:text "[stub test bench: principal/action/resource → allow/deny, default deny]"}]]
-       :settings [:column {:gap 4} [:segmented {:items ["strict" "off"] :index ({:strict 0 :off 1} (:validation-mode c)) :on-change (fn [_] nil)}]])
+       :settings [:column {:gap 4} [:segmented {:items ["strict" "off"] :index ({:strict 0 :off 1} (:validation-mode c)) :on-change #(swap! cedar-state assoc :validation-mode ([:strict :off] %))}]])
      [stub-note :cedar-policy-manager]]))
 (defn cedar-policy-editor []
   (let [c @cedar-state]
@@ -344,7 +346,7 @@
         [:input {:label "Description" :value (:description d) :on-change #(swap! cedar-state update :draft assoc :description %)}]
         [:segmented {:items ["permit" "forbid"] :index ({:permit 0 :forbid 1} (:effect d))
                      :on-change #(swap! cedar-state update :draft assoc :effect ([:permit :forbid] %))}]
-        [:select {:label "Principal" :options ["any" "==" "in" "is"] :value (name (:principal-kind d)) :on-change (fn [_] nil)}]
+        [:select {:label "Principal" :options ["any" "==" "in" "is"] :value (name (:principal-kind d)) :on-change #(swap! cedar-state update :draft assoc :principal-kind ([:any :== :in :is] %))}]
         [:input {:label "Action" :value (:action d) :on-change #(swap! cedar-state update :draft assoc :action %)}]
         [:input {:label "Resource" :value (:resource-value d) :on-change #(swap! cedar-state update :draft assoc :resource-value %)}]]
        :code [:input {:label "Cedar source" :value (:code d) :on-change #(swap! cedar-state update :draft assoc :code %)}])
