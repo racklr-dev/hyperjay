@@ -247,3 +247,9 @@ That mirrors AWS’s behavior: when validation is on, a policy that fails valida
 
 ---
 
+
+## covered-by-writ (tbd)
+- Save       -> pure/save-policy    (map? guard, conj :valid)
+- Duplicate  -> pure/duplicate-policy (name-copy)
+- Principal  -> pure/set-principal-kind
+TBD: prove save-policy assigns :validation :valid and unique id.

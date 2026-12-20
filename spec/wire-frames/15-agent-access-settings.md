@@ -228,3 +228,8 @@
 </wireframe>
 ```
 
+
+## covered-by-writ (tbd)
+- Create token -> pure/create-token (map? guard, conj)
+- Revoke       -> pure/revoke-token (remove by name)
+TBD: prove revoke removes exactly the named token.

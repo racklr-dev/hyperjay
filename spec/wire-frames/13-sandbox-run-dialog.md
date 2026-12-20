@@ -160,3 +160,7 @@ If the confirmed `cui_dialog`/`cui_code_editor` symbols are missing, fall back t
 
 ---
 
+
+## covered-by-writ (tbd)
+- Run sandbox -> pure/run-sandbox (draft map guard)
+TBD: prove draft-with-bad-shape returns st unchanged.

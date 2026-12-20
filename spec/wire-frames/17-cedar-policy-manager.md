@@ -444,3 +444,8 @@
 
 ---
 
+
+## covered-by-writ (tbd)
+- Edit        -> sets :editor-mode :edit + open
+- validation  -> pure/set-validation-mode
+TBD: prove set-validation-mode toggles between :strict/:off.
