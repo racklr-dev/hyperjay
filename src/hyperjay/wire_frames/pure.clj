@@ -130,9 +130,14 @@
 ;; ---- 01.B create -> booting -> running ----
 (def boot-stages [:provisioning :spawning :guest-boot :xorg :scanout])
 
-(defn- next-stage [s] (when-let [i (.indexOf boot-stages s)] (when (< (inc i) (count boot-stages)) (nth boot-stages (inc i)))))
+(defn- next-stage [s]
+  (when-let [i (first (keep-indexed (fn [i x] (when (= x s) i)) boot-stages))]
+    (when (< (inc i) (count boot-stages)) (nth boot-stages (inc i)))))
 
-(defn- map-vms [st f] (update st :vms (fn [vs] (mapv f vs))))
+(defn- map-vms [st f]
+  (if (vector? (:vms st))
+    (update st :vms (fn [vs] (mapv f vs)))
+    st))
 
 (defn boot-advance [st id] (map-vms st (fn [v] (if (= id (:id v)) (let [n (next-stage (:boot-stage v))] (if n (assoc v :boot-stage n) (assoc v :state :running :boot-stage nil))) v))))
 
