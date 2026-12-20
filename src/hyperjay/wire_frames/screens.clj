@@ -60,7 +60,7 @@
   [:column {:pad 16 :gap 8}
    [:heading {:text "Fleet" :level 3}]
    [:button {:label "+ New" :on-click #(go! :create-vm)}]
-   (for [v @vm/vms]
+   (for [v (vm/list-vms)]
      ^{:key (:id v)}
      [:row {:gap 8}
       [:button {:label (:name v) :variant (when (= (:id v) (:selected-vm @nav)) :primary)

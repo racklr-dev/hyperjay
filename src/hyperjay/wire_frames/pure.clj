@@ -55,6 +55,8 @@
 (defn build-flake [st]
   (assoc st :building? true :log "build started"))
 
+(defn create-vm [st name image] (update st :vms conj {:id (str "vm-" (count (:vms st))) :name name :image image :state :stopped}))
+
 (defn add-output [st]
   (-> st (update :outputs (fn [xs] (conj (vec xs) (:output-draft st)))) (assoc :output-draft ""))))
 
