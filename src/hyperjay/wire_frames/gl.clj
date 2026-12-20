@@ -42,7 +42,7 @@
 
 (defn texture-update [_user tex _x _y w h pixels _stride]
   (when (gl?)
-    (gl-tex-sub-image-2d gl-texture-2d 0 0 w h 0 gl-rgba gl-unsigned-byte (or pixels ffi/null)))
+    (gl-tex-sub-image-2d gl-texture-2d 0 0 0 w h 0 gl-rgba gl-unsigned-byte (or pixels ffi/null)))
   (swap! handles assoc tex {:w w :h h})
   tex)
 
@@ -73,6 +73,22 @@
   "The guest-frame texture handle, created once. w/h seed the first upload."
   [w h]
   (or @tex-id (reset! tex-id (texture-create nil w h 4 nil))))
+
+(defn test-pattern
+  "An RGBA byte array of vertical color bars, for smokes and first upload."
+  [w h]
+  (let [bars [[255 0 0] [0 255 0] [0 0 255] [255 255 0] [255 0 255] [0 255 255]]
+        n (* w h 4)
+        px (ffi/alloc n)]
+    (dotimes [i w]
+      (let [c (nth bars (mod i (count bars)))]
+        (dotimes [j h]
+          (let [o (+ (* j w) i)]
+            (ffi/write px :uint8 (nth c 0) (* 4 o))
+            (ffi/write px :uint8 (nth c 1) (+ 1 (* 4 o)))
+            (ffi/write px :uint8 (nth c 2) (+ 2 (* 4 o)))
+            (ffi/write px :uint8 255 (+ 3 (* 4 o)))))))
+    px))
 
 (defn image-opts
   "A cui_image_opts struct pointer {width height} in pixels, for cui_image_ex."

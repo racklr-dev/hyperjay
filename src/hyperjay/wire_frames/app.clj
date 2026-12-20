@@ -210,7 +210,9 @@
      (case (:state v)
        :running [:box {:width 960 :height 540} [:canvas-controls {:id "scanout"}
                  (if (gl/available?)
-                   [:image {:tex (gl/ensure-tex 1920 1080) :opts (gl/image-opts 1920 1080)}]
+                   [:image {:tex (gl/ensure-tex 1920 1080)
+                            :width {:kind 1 :value 1920}
+                            :height {:kind 1 :value 1080}}]
                    (if-let [f (vm/frame)]
                      [:text {:text (str "[guest frame "
                                         (if (map? f) (str (:width f) "x" (:height f)) "live") "]")}]
