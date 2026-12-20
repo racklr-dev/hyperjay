@@ -81,3 +81,14 @@
   (is (= :settings (:screen @app/nav)))
   (app/go! :fleet-home)
   (is (= :fleet-home (:screen @app/nav))))
+
+(defn- walk-hiccup [x]
+  (when (seq? x) (mapcat walk-hiccup x))
+  (when (vector? x) (cons x (mapcat walk-hiccup (rest x)))))
+
+(deftest a11y-interactive-names
+  (doseq [tree [(app/fleet-home) (app/display-tab)]]
+    (doseq [n (walk-hiccup tree)]
+      (when (and (vector? n) (#{:button :switch :icon-button :number :slider} (first n)))
+        (is (not (clojure.string/blank? (:label (second n))))
+            (str "interactive widget needs a label: " (first n)))))))

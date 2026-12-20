@@ -15,6 +15,7 @@
             [jolt.libkrun.display :as kdisp]
             [jolt.sandbox :as sbx]
             [jolt.cedar :as cedar]
+            [hyperjay.wire-frames.metadata :as meta]
             [hyperjay.wire-frames.stub-vm :as stub]
             [hyperjay.wire-frames.pure :as pure]))
 
