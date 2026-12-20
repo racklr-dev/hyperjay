@@ -4,7 +4,8 @@
   console. Every fn degrades to stub data when the guest or library is
   unavailable, so the surface always renders. available? is the switch the
   backend dispatch layer uses."
-  (:require [jolt.microvm :as mv]
+  (:require [clojure.java.io :as io]
+            [jolt.microvm :as mv]
             [jolt.microvm.exec :as exec]
             [jolt.microvm.snapshot :as snap]
             [jolt.microvm.input :as input]
@@ -21,6 +22,23 @@
 
 (def vms (atom {}))  ; id -> {:handle h :opts o :dto d}
 (def sandboxes (atom {})) ; id -> real sandbox handle
+(def devices (atom {}))   ; id -> {:on bool} live device state
+
+(def store-path
+  "Persisted app-level store (tokens/policies/sandboxes) as EDN."
+  (str (System/getProperty "user.home") "/.hyperjay/store.edn"))
+
+(defn load-store []
+  (try (when-let [f (io/file store-path)]
+         (when (.exists f) (read-string (slurp f))))
+       (catch Exception _ nil)))
+
+(defn save-store! [m]
+  (try (spit store-path m) (catch Exception _ nil)) m)
+
+(def app-state
+  "Live app-level state, seeded from the persisted store or empty."
+  (atom (or (load-store) {:tokens [] :policies [] :sandboxes []})))
 
 (def frames (atom nil))  ; latest guest scanout frame, swapped by the gpu sink
 (def sig (atom 0))       ; bumped on every swap, so a renderer can skip idle frames
@@ -129,14 +147,27 @@
   (stub/rerun-sandbox! id))
 (defn build-flake! [f] (stub/build-flake! f))
 (defn add-output! [] (stub/add-output!))
-(defn create-token! [draft] (stub/create-token! draft))
+(defn create-token! [draft]
+  (swap! app-state update :tokens conj draft) (save-store! @app-state)
+  (stub/create-token! draft))
+
 (defn mint-vm-token! [] (stub/mint-vm-token!))
+
 (defn save-policy! [draft]
   (try (cedar/validate (:source draft) nil) (catch Exception _ nil))
+  (swap! app-state update :policies conj draft) (save-store! @app-state)
   (stub/save-policy! draft))
+
 (defn duplicate-policy! [draft] (stub/duplicate-policy! draft))
-(defn revoke-token! [name] (stub/revoke-token! name))
-(defn device-toggle! [id] (stub/device-toggle! id))
+
+(defn revoke-token! [name]
+  (swap! app-state update :tokens (fn [xs] (vec (remove #(= (:name %) name) xs))))
+  (save-store! @app-state)
+  (stub/revoke-token! name))
+
+(defn device-toggle! [id]
+  (swap! devices update id (fn [d] {:on (not (:on (or d {})))}))
+  (stub/device-toggle! id))
 (defn set-validation-mode! [m] (stub/set-validation-mode! m))
 (defn set-principal-kind! [k] (stub/set-principal-kind! k))
 (defn choose-path! [] "/home/jm/flake.nix")
