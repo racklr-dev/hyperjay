@@ -7,12 +7,6 @@
 
 (spec hyperjay.wire-frames.pure {:require :tested})
 
-(ann start [(Map Keyword Any) String -> (Map Keyword Any)])
-(ann stop [(Map Keyword Any) String -> (Map Keyword Any)])
-(ann delete [(Map Keyword Any) String -> (Map Keyword Any)])
-(ann tail [(Map Keyword Any) Nat -> (Vec Any)])
-(ann snapshots-for [(Map Keyword Any) String -> (Vec Any)])
-(ann devices-for [(Map Keyword Any) String -> (Vec Any)])
 
 (law start-preserves-the-fleet
   (forall [st (Map Keyword Any), id String]

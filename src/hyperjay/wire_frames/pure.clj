@@ -47,7 +47,7 @@
 (defn rerun-sandbox [st id]
   (update st :sandboxes (fn [xs]
     (let [v (vec xs) s (first (filter #(= id (:id %)) v))]
-      (if s (conj v (assoc s :id (str "sb-" (count v)) :phase :running)) v))))
+      (if s (conj v (assoc s :id (str "sb-" (count v)) :phase :running)) v)))))
 
 (defn create-vm [st name image]
   (update st :vms (fn [xs] (conj (vec xs) {:id (str "stub-vm-" (inc (count xs))) :name name :state :stopped :image image}))))
@@ -56,12 +56,12 @@
   (assoc st :building? true :log "build started"))
 
 (defn add-output [st]
-  (-> st (update :outputs (fn [xs] (conj (vec xs) (:output-draft st)))) (assoc :output-draft ""))))
+  (-> st (update :outputs (fn [xs] (conj (vec xs) (:output-draft st)))) (assoc :output-draft "")))
 
 (defn create-token [st draft]
   (if (map? draft) (update st :tokens (fn [xs] (conj (vec xs) draft))) st))
 
-(defn mint-vm-token [st] (assoc st :minted (str "hjay-vm-" (System/currentTimeMillis))))
+(defn mint-vm-token [st now] (assoc st :minted (str "hjay-vm-" now)))
 
 (defn save-policy [st draft]
   (if (map? draft) (update st :policies (fn [xs] (conj (vec xs) (assoc draft :id (str "pol-" (count xs)) :validation :valid)))) st))

@@ -50,7 +50,7 @@
 (defn build-flake! [f] (swap! state pure/build-flake) (last (:builds @state)))
 (defn add-output! [] (swap! state pure/add-output) nil)
 (defn create-token! [draft] (swap! state pure/create-token draft) (:name draft))
-(defn mint-vm-token! [] (swap! state pure/mint-vm-token) (:minted @state))
+(defn mint-vm-token! [] (swap! state pure/mint-vm-token (System/currentTimeMillis)) (:minted @state))
 (defn save-policy! [draft] (swap! state pure/save-policy draft) (:name draft))
 (defn duplicate-policy! [draft] (swap! state pure/duplicate-policy draft) nil)
 (defn revoke-token! [name] (swap! state pure/revoke-token name) name)
