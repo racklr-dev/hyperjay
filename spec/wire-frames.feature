@@ -139,3 +139,9 @@ Feature: Wire-frame CUI app (the parallel-VM surface)
     Given the wire-frame app is on the fleet-home screen
     When the app navigates to settings and back
     Then the app is on the fleet-home screen
+
+  Scenario: interactive widgets carry accessible names
+    @covered-by hyperjay.wire-frames.app/fleet-home
+    @covered-by-test jolt.hyperjay.wire-frames-test/a11y-interactive-names
+    Given the fleet and display screens
+    Then every button, switch, icon-button, number and slider has a non-blank label
