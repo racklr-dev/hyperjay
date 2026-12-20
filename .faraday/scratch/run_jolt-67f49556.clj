@@ -1,2 +1,0 @@
-(println (try (do (require '[glimmer.ratom :as r]) (require '[hyperjay.wire-frames.screens]) :ok) (catch Throwable e (str "ERR: " (.getMessage e)))))
-(println (try (do (require '[glimmer.core :as g]) :g-ok) (catch Throwable e (str "G-ERR: " (.getMessage e)))))

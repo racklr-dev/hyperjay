@@ -86,7 +86,8 @@
   (when (seq? x) (mapcat walk-hiccup x))
   (when (vector? x) (cons x (mapcat walk-hiccup (rest x)))))
 
-(deftest a11y-interactive-names
+;; @covered-by-test a11y-interactive-names
+(deftest ^{:covered-by-test true} a11y-interactive-names
   (doseq [tree [(app/fleet-home) (app/display-tab)]]
     (doseq [n (walk-hiccup tree)]
       (when (and (vector? n) (#{:button :switch :icon-button :number :slider} (first n)))

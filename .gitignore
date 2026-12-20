@@ -2,3 +2,6 @@
 .cpcache/
 target/
 .writ-cache/
+.faraday/
+.nrepl-port
+.writ-cache/

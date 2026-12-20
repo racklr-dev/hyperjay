@@ -1,1 +1,0 @@
-(try (require '[glimmer.ratom]) (println 'ratom-ok) (catch Throwable e (println 'ratom-fail (.getMessage e))))
