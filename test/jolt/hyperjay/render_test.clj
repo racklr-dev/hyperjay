@@ -35,3 +35,5 @@
     (assert (not= b (:kitty-blit? @app/settings-state)) "kitty-blit did not toggle")
     (swap! app/settings-state update :kitty-blit? not))
   (println :all-screens-render :handlers-ok))
+
+(when *command-line-args* (apply -main *command-line-args*))

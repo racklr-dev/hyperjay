@@ -16,13 +16,17 @@
                  (inc n) n))))))
 
 (defn -main [& [image]]
+  (println :start) (flush)
   (let [image (or image "alpine:latest")
         id (live/create-vm! "oci-guest" image)]
-    (println :booted id :image image)
+    (println :booted id :image image) (flush)
     (loop [n 0]
       (let [f (live/frame)]
         (cond
           (and f (pos? (non-black f))) (do (println :scanout-non-black (:width f) "x" (:height f)) :ok)
           (>= n 120) (do (println :no-scanout-yet "frame=" (some? f)) :timeout)
           :else (do (Thread/sleep 500) (recur (inc n))))))
-    (live/delete-vm id)))
+    (live/delete-vm id))
+
+(when *command-line-args* (apply -main *command-line-args*)))
+(-main "alpine:latest")
