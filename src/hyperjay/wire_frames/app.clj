@@ -286,7 +286,7 @@
         (when (:create-error @wizard)
           [:alert {:title "Could not create VM"
                    :description (:create-error @wizard)
-                   :tone :danger}])])])
+                   :tone :danger}])])
    [:row {:gap 8 :justify :end}
     (let [step (:step @wizard)
           busy (:creating? @wizard)]
@@ -306,7 +306,7 @@
                           :on-click create-from-wizard!}])
       [:button {:test-id :wiz-cancel :label "Cancel" :variant :ghost :disabled busy
                 :on-click #(do (reset! wizard default-wizard)
-                               (go! :fleet-home))})]]
+                               (go! :fleet-home))}])]]
 
 ;; ---- 03 display tab -------------------------------------------------------
 
@@ -335,14 +335,14 @@
                    (if-let [f (vm/frame (:id v))]
                      [:text {:text (str "[guest frame "
                                         (if (map? f) (str (:width f) "x" (:height f)) "live") "]")}]
-                     [:text {:text "[waiting for first scanout…]"]}]))]]
+                     [:text {:text "[waiting for first scanout…]"]}]))
        :booting [:column {:gap 8 :align :center}
                  [:spinner {:size 32}]
                  [:text {:text "booting..."}]
                  [:button {:label "Cancel" :variant :ghost :on-click #(go! :fleet-home)}]]
        :queued [:column {:gap 8 :align :center}
                 [:spinner {:size 32}]
-                [:text {:text "queued…}"]]
+                [:text {:text "queued…"}]
        :paused [:column {:gap 8 :align :center}
                 [:status-tag {:label "Paused" :status :warning}]
                 [:button {:label "Resume" :variant :primary

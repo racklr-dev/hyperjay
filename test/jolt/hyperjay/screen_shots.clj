@@ -4,6 +4,7 @@
   Turn on with HYPERJAY_SHOTS=1; off by default so the suite stays fast."
   (:require [glimmer-cui.headless :as h]
             [hyperjay.wire-frames.app :as app]
+            [hyperjay.wire-frames.stub-vm :as stub]
             [clojure.java.io :as io]))
 
 (def dir "spec/wire-frames/screen-shots/live")
@@ -25,6 +26,13 @@
     (shot! nn view 1 "initial"))
   ;; handler transitions
   (shot! "01b" :display 1 "booting")
+  ;; 01.A image picker (wizard step :image)
+  (swap! app/wizard assoc :step 3)
+  (shot! "01a" :create-vm 2 "image-picker")
+  ;; 01.B booting stage UI
+  (swap! stub/state assoc :vms [{:id "v1" :name "oci" :state :booting :boot-stage :provisioning}])
+  (swap! app/nav assoc :selected-vm "v1")
+  (shot! "01b" :display 2 "boot-stage")
   (println :shots-done))
 
 (when (= "1" (System/getenv "HYPERJAY_SHOTS")) (-main))
