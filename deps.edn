@@ -17,4 +17,4 @@
         ;; restored display canvas (geometry_test) needs the GL/GTK backends
         jolt-lang/glimmer-gl {:git/url "https://github.com/jolt-lang/glimmer-gl" :git/sha "8e74cdf6da29e9f2a9f093c07cbd45a307b5101c"}
         jolt-lang/glimmer-gtk {:git/url "https://github.com/jolt-lang/glimmer-gtk" :git/sha "3d46afcd1f0c50d26483dd8e20f76cb3433602a6"}}
- :tasks {test "jolt run test/jolt/hyperjay/wire_frames_test.clj"}}
+ :tasks {test "jolt run test/jolt/hyperjay/discover_test.clj"}}
