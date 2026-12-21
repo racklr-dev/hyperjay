@@ -6,7 +6,10 @@
   (:require [glimmer.ratom :as r]
             [hyperjay.wire-frames.backend :as vm]
             [hyperjay.wire-frames.gl :as gl]
-            [hyperjay.wire-frames.screens :as stubs]))
+            [hyperjay.wire-frames.screens :as stubs]
+            [jolt.hyperjay.cards :as cards]
+            [jolt.hyperjay.vm :as loom]
+            [clojure.string :as str]))
 
 ;; ---- navigation state -----------------------------------------------------
 
@@ -191,14 +194,15 @@
          [:text {:text (str "name " (:name @wizard) " os " (name (:os @wizard))
                             " mem " (:mem-mib @wizard) " cpus " (:cpus @wizard)
                             " image " (:image @wizard))}]]
-        [:confirm-button {:label "Create" :variant :primary :icon :check}]])
+        [:confirm-button {:label "Create" :variant :primary :icon :check
+                          :on-click (fn [] (vm/create-vm! (:name @wizard) (:image @wizard)) (select-vm! (first (vm/list-vms))) (go! :display))}]])
    [:row {:gap 8 :justify :end}
     [:button {:label "Back" :variant :ghost :disabled (= 0 (:step @wizard))
               :on-click #(swap! wizard update :step dec)}]
     [:button {:label "Next" :variant :primary
               :disabled (= 6 (:step @wizard))
               :on-click #(swap! wizard update :step inc)}]
-    [:button {:label "Cancel" :variant :ghost :on-click #(go! :fleet-home)}]]])
+    [:button {:label "Cancel" :variant :ghost :on-click (fn [] (reset! wizard {:name "" :os :linux :mem-mib 2048 :cpus 2 :image "alpine:latest" :storage? true :share? false :step 0}) (go! :fleet-home))}]]])
 
 ;; ---- 03 display tab -------------------------------------------------------
 
