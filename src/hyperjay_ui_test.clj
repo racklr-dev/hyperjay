@@ -3,13 +3,13 @@
   (:require [ui_test.adapters.headless :as h]
             [hyperjay.wire-frames.app :as app]))
 
-(defn- with-shell [body] [app/app-shell body])
-(doseq [[k f] [[:hyperjay/app #(with-shell [app/fleet-home])]
-               [:hyperjay/fleet #(with-shell [app/fleet-home])]
-               [:hyperjay/create-vm #(with-shell [app/create-vm])]
-               [:hyperjay/display #(with-shell [app/display-tab])]
-               [:hyperjay/console #(with-shell [app/console-tab])]
-               [:hyperjay/settings #(with-shell [app/settings])]]]
+(defn- with-shell [body] (app/app-shell body))
+(doseq [[k f] [[:hyperjay/app #(with-shell (app/fleet-home))]
+               [:hyperjay/fleet #(with-shell (app/fleet-home))]
+               [:hyperjay/create-vm #(with-shell (app/create-vm))]
+               [:hyperjay/display #(with-shell (app/display-tab))]
+               [:hyperjay/console #(with-shell (app/console-tab))]
+               [:hyperjay/settings #(with-shell (app/settings))]]]
   (h/register-view! k f))
 
 (defn- hyperjay-state [path]
@@ -27,5 +27,5 @@
   (h/register-state! k hyperjay-state))
 
 (defn reset!
-  [] (reset! app/nav {:screen :fleet-home :selected-vm nil :wizard-step 0 :palette-open? false :settings-section :general :toast nil})
-     (reset! app/wizard (app/fresh-wizard)))
+  [] (clojure.core/reset! app/nav {:screen :fleet-home :selected-vm nil :wizard-step 0 :palette-open? false :settings-section :general :toast nil})
+     (clojure.core/reset! app/wizard (app/fresh-wizard)))
