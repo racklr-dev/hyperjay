@@ -137,17 +137,63 @@
 
 ;; ---- 01 create-vm wizard --------------------------------------------------
 
-(defonce wizard (r/atom {:name "" :os :linux :mem-mib 2048 :cpus 2 :image "alpine:latest"
-                         :storage? true :share? false :step 0}))
+(def default-wizard
+  {:name "" :image "alpine:3.20" :profile :desktop-x11
+   :mode :virtualize :cpus 2 :mem-mib 2048
+   :storage? true :storage-mib 2048 :storage-format :qcow2
+   :share? false :shares [] :share-readonly? true
+   :step 0 :creating? false :create-error nil})
 
-(def wizard-steps [:basics :os :resources :image :storage :sharing :review])
+(defonce wizard (r/atom default-wizard))
+
+;; was: [:basics :os :resources :image :storage :sharing :review]
+(def wizard-steps [:basics :image :profile :resources :storage :sharing :review])
 
 (def wizard-images
-  "Fallback image list; live mode replaces it with jolt-oci tags."
-  ["alpine:latest" "debian:bookworm" "nixpkgs" "windows-server"])
+  "Fallback image list; live mode replaces it with jolt-oci tags. Only valid OCI refs."
+  ["alpine:3.20" "debian:bookworm-slim" "ubuntu:24.04" "ghcr.io/owner/app:v1"])
 
-(defn wizard-image-list []
+(defn- wizard-image-list []
   (let [live (vm/images)] (if (seq live) live wizard-images)))
+
+(defn- os-from-image [img]
+  (cond
+    (str/blank? img)             :unknown
+    (re-find #"(?i)windows" img) :windows
+    (re-find #"(?i)macos" img)   :macos
+    :else                        :linux))
+
+(defn- step-valid? [step]
+  (let [w @wizard]
+    (case step
+      0 (not (str/blank? (:name w)))
+      1 (seq (:image w))
+      2 (some? (:profile w))
+      3 (and (<= 1 (:cpus w) 16) (<= 128 (:mem-mib w) 65536))
+      4 true 5 true
+      6 (every? step-valid? (range 6)))))
+
+(defn- all-valid? [] (step-valid? 6))
+
+(defn- create-from-wizard! []
+  (let [w @wizard]
+    (when (and (not (:creating? w))
+               (seq (:name w))
+               (:image w)
+               (:profile w))
+      (swap! wizard assoc :creating? true :create-error nil)
+      (try
+        (let [{:keys [id]} (vm/create-vm!
+                             {:name       (:name w)
+                              :profile    (:profile w)
+                              :image      (:image w)
+                              :cpus       (:cpus w)
+                              :memory-mib (:mem-mib w)})]
+          (swap! wizard (constantly default-wizard))     ;; reset
+          (swap! nav assoc :selected-vm id :screen :display))
+        (catch Exception e
+          (swap! wizard assoc :creating? false
+                             :create-error (or (ex-message e) (str e))))))))
 
 (defn- stepper []
   [:stepper {:id "wiz" :current (:step @wizard) :steps (mapv name wizard-steps)}])
@@ -158,7 +204,7 @@
    [stepper]
    (case (:step @wizard)
      0 [:column {:gap 8}
-        [:input {:id "wiz-name" :label "Name" :value (:name @wizard)
+        [:input {:id "wiz-name" :test-id :wiz-name :label "Name" :value (:name @wizard)
                  :on-change #(swap! wizard assoc :name %)}]
         [:alert {:title "Name is required" :description "Pick something memorable." :tone :warning}]]
      1 [:column {:gap 8}
@@ -194,15 +240,15 @@
          [:text {:text (str "name " (:name @wizard) " os " (name (:os @wizard))
                             " mem " (:mem-mib @wizard) " cpus " (:cpus @wizard)
                             " image " (:image @wizard))}]]
-        [:confirm-button {:label "Create" :variant :primary :icon :check
+        [:confirm-button {:test-id :wizard-create :label "Create" :variant :primary :icon :check
                           :on-click (fn [] (vm/create-vm! (:name @wizard) (:image @wizard)) (select-vm! (first (vm/list-vms))) (go! :display))}]])
    [:row {:gap 8 :justify :end}
-    [:button {:label "Back" :variant :ghost :disabled (= 0 (:step @wizard))
+    [:button {:test-id :wiz-back :label "Back" :variant :ghost :disabled (= 0 (:step @wizard))
               :on-click #(swap! wizard update :step dec)}]
-    [:button {:label "Next" :variant :primary
+    [:button {:test-id :wiz-next :label "Next" :variant :primary
               :disabled (= 6 (:step @wizard))
               :on-click #(swap! wizard update :step inc)}]
-    [:button {:label "Cancel" :variant :ghost :on-click (fn [] (reset! wizard {:name "" :os :linux :mem-mib 2048 :cpus 2 :image "alpine:latest" :storage? true :share? false :step 0}) (go! :fleet-home))}]]])
+    [:button {:test-id :wiz-cancel :label "Cancel" :variant :ghost :on-click (fn [] (reset! wizard {:name "" :os :linux :mem-mib 2048 :cpus 2 :image "alpine:latest" :storage? true :share? false :step 0}) (go! :fleet-home))}]]])
 
 ;; ---- 03 display tab -------------------------------------------------------
 
