@@ -321,28 +321,17 @@
      [:row {:gap 8 :align :center}
       [:heading {:text (str "Display — " (:name v)) :level 3}]
       [:status-tag {:label (name (or (:state v) :unknown))
-                    :status (case (:state v)
-                              :running :success
-                              :stopped :pending
-                              :error :failed
-                              :custom)}]]
+                    :status (case (:state v) :running :success :stopped :pending :error :failed :custom)}]]
      (case (:state v)
        :running [:box {:width 960 :height 540} [:canvas-controls {:id "scanout"}
                  (if (gl/available?)
-                   (do (swap! test-state assoc :renderer :gl) [:image {:tex (gl/ensure-tex 1920 1080)
-                            :width {:kind 1 :value 1920}
-                            :height {:kind 1 :value 1080}}])
+                   (do (swap! test-state assoc :renderer :gl) [:image {:tex (gl/ensure-tex 1920 1080) :width {:kind 1 :value 1920} :height {:kind 1 :value 1080}}])
                    (if-let [f (vm/frame (:id v))]
-                     [:text {:text (str "[guest frame "
-                                        (if (map? f) (str (:width f) "x" (:height f)) "live") "]")}]
-                     [:text {:text "[waiting for first scanout…]"]}]))]])
-       :booting [:column {:gap 8 :align :center}
-                 [:spinner {:size 32}]
-                 [:text {:text "booting..."}]
-                 [:button {:label "Cancel" :variant :ghost :on-click #(go! :fleet-home)}]]
-       :queued [:column {:gap 8 :align :center}
-                [:spinner {:size 32}]
-                [:text {:text "queued…"}]
+                     [:text {:text (str "[guest frame " (if (map? f) (str (:width f) "x" (:height f)) "live") "]")}]
+                     [:text {:text "[waiting for first scanout…]}]))]]
+       :booting [:column {:gap 8 :align :center} [:spinner {:size 32}] [:text {:text "booting..."}] [:button {:label "Cancel" :variant :ghost :on-click #(go! :fleet-home)}]]
+       [:column {:gap 8 :align :center} [:spinner {:size 32}] [:text {:text "queued…"}]]]]))
+
        :paused [:column {:gap 8 :align :center}
                 [:status-tag {:label "Paused" :status :warning}]
                 [:button {:label "Resume" :variant :primary
@@ -574,4 +563,4 @@
         :cedar-policy-manager [stubs/cedar-policy-manager]
         :cedar-policy-editor [stubs/cedar-policy-editor]
         [fleet-home]))
-     (when (:palette-open? @nav) [command-palette])]))
+     (when (:palette-open? @nav) [command-palette])])
