@@ -22,7 +22,7 @@ jobs:
       - name: Clone sibling source roots (relative :paths)
         shell: bash
         run: |
-          for repo in racklr-dev/jolt-ui-test racklr-dev/jolt-microvm racklr-dev/jolt-libkrun racklr-dev/jolt-oci racklr-dev/jolt-tapmasq racklr-dev/jolt-exec racklr-dev/jolt-pty racklr-dev/jolt-sandbox racklr-dev/jolt-cedar racklr-dev/jolt-framebuffer racklr-dev/tbd jolt-lang/glimmer-cui; do
+          for repo in racklr-dev/jolt-microvm racklr-dev/jolt-libkrun racklr-dev/jolt-oci racklr-dev/jolt-tapmasq racklr-dev/jolt-exec racklr-dev/jolt-pty racklr-dev/jolt-sandbox racklr-dev/jolt-cedar racklr-dev/jolt-framebuffer racklr-dev/tbd jolt-lang/glimmer-cui; do
             git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/$repo.git" "../${repo#*/}"
           done
         env:
