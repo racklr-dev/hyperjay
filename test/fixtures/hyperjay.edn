@@ -31,4 +31,4 @@
            {:do :click :target {:test-id :wiz-next}}
            {:do :click :target {:test-id :wiz-next}}
            {:expect :hidden :target {:test-id :wiz-next}}
-           {:expect :visible :target {:test-id :wizard-create}}}]}
+           {:expect :visible :target {:test-id :wizard-create}}]}]}

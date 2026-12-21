@@ -57,7 +57,7 @@
 
 (defn create-vm [st name image]
   (if (vector? (:vms st))
-    (update st :vms (fn [xs] (conj xs {:id (str "stub-vm-" (inc (count xs))) :name name :state :stopped :image image})))
+    (update st :vms (fn [xs] (conj xs {:id (str "stub-vm-" (inc (count xs))) :name name :state :booting :image image})))
     st))
 
 (defn build-flake [st]

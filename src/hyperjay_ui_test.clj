@@ -28,4 +28,4 @@
 
 (defn reset!
   [] (reset! app/nav {:screen :fleet-home :selected-vm nil :wizard-step 0 :palette-open? false :settings-section :general :toast nil})
-     (reset! app/wizard {:name "" :os :linux :mem-mib 2048 :cpus 2 :image "alpine:latest" :storage? true :share? false :step 0}))
+     (reset! app/wizard (app/fresh-wizard)))

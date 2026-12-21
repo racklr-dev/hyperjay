@@ -181,3 +181,10 @@
 (defn set-validation-mode! [m] (stub/set-validation-mode! m))
 (defn set-principal-kind! [k] (stub/set-principal-kind! k))
 (defn choose-path! [] "/home/jm/flake.nix")
+
+;; ---- image picker fallbacks (§5.2) -------------------------------------
+(defn catalog-images [] (try (hyperjay.wire-frames.stub-vm/catalog-images) (catch Exception _ [])))
+(defn search-images [q] (try (hyperjay.wire-frames.stub-vm/search-images q) (catch Exception _ [])))
+(defn local-images  [] (try (hyperjay.wire-frames.stub-vm/local-images)  (catch Exception _ [])))
+(defn resolve-manifest [ref] (try (hyperjay.wire-frames.stub-vm/resolve-manifest ref) (catch Exception _ nil)))
+(defn pull-image! [ref cbs] (hyperjay.wire-frames.stub-vm/pull-image! ref cbs))

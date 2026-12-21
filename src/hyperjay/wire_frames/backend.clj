@@ -36,15 +36,15 @@
 ;; legacy (name image) arity keeps the sandbox screens working. ----
 (defn create-vm!
   ([{:keys [profile image cpus memory-mib name] :as spec}]
-   (when-not (and profile image)
+   (if-not (and profile image)
      (throw (ex-info "create-vm! needs :profile and :image" {:spec spec}))
      (if (available?)
        (let [card  (cards/make-card profile image)
-             card' (cond-> card
-                     cpus       (assoc-in [:opts :cpus] cpus)
-                     memory-mib (assoc-in [:opts :memory-mib] memory-mib)
-                     name       (assoc :name name))
-             id    (loom/start-card! card')]
+             opts  (cond-> (merge (:opts card) {:name (or name (:name card))})
+                     cpus       (assoc :cpus cpus)
+                     memory-mib (assoc :memory-mib memory-mib))
+             id    (str "vm-" (System/currentTimeMillis))]
+         (live/start-vm id opts)
          {:id id :state :booting})
        (let [v (stub/create-vm! (or name "vm") (or image "alpine:3.20"))]
          {:id (:id v) :state :booting}))))
@@ -68,3 +68,11 @@
 (defn set-validation-mode! [m] (if (available?) (live/set-validation-mode! m) (stub/set-validation-mode! m)))
 (defn set-principal-kind! [k] (if (available?) (live/set-principal-kind! k) (stub/set-principal-kind! k)))
 (defn choose-path! [] (if (available?) (live/choose-path!) (stub/choose-path!)))
+
+
+;; ---- image picker dispatch (§5.3) --------------------------------------
+(defn catalog-images [] (if (available?) (live/catalog-images) (stub/catalog-images)))
+(defn search-images [q] (if (available?) (live/search-images q) (stub/search-images q)))
+(defn local-images [] (if (available?) (live/local-images) (stub/local-images)))
+(defn resolve-manifest [ref] (if (available?) (live/resolve-manifest ref) (stub/resolve-manifest ref)))
+(defn pull-image! [ref cbs] (if (available?) (live/pull-image! ref cbs) (stub/pull-image! ref cbs)))

@@ -20,7 +20,7 @@
   "Visible text of a node: its :text/:label, else its string children."
   [n]
   (let [p (node-props n)]
-    (or (:text p) (:label p)
+    (or (:text p) (:label p) (:title p) (:description p)
         (when-let [cs (seq (drop-while map? (rest n)))]
           (apply str (keep (fn [c] (cond (string? c) c
                                          (vector? c) (node-text c)
@@ -37,6 +37,10 @@
       (reset! vm/force-stub true)
       (stub/reset-fixture!)
       (swap! app/nav assoc :screen (keyword screen))
+      (when (= screen "create-vm")
+        (swap! app/wizard assoc :step 0))
+      (when (#{"snapshots" "devices"} screen)
+        (swap! app/nav assoc :selected-vm (:id (first (vm/list-vms)))))
       (when (= screen "command-palette")
         (swap! app/nav assoc :palette-open? true))
       (remember! (rendered))
