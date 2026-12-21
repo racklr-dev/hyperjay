@@ -46,6 +46,12 @@ jobs:
           curl -sL -o jolt.zip https://github.com/jolt-lang/jolt/releases/download/v0.8.34/jolt-v0.8.34-x86_64-windows.zip
           unzip -q jolt.zip
           echo "$(cygpath -w "$ws_msys/jolt-v0.8.34-x86_64-windows")" >> "$GITHUB_PATH"
+      - name: Build jolt-cedar native (wire_frames needs libcedar_policy)
+        shell: bash
+        run: |
+          cargo build --release --manifest-path ../jolt-cedar/native/Cargo.toml
+          lib=$(ls ../jolt-cedar/native/target/release/ | grep -i '^cedar_policy\|libcedar_policy' | head -1)
+          echo "JOLT_CEDAR_LIB=$PWD/../jolt-cedar/native/target/release/$lib" >> "$GITHUB_ENV"
       - name: Test (unix)
         if: runner.os != 'Windows'
         run: |
