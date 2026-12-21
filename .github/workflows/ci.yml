@@ -50,7 +50,7 @@ jobs:
         shell: bash
         run: |
           cargo build --release --manifest-path ../jolt-cedar/native/Cargo.toml
-          lib=$(ls ../jolt-cedar/native/target/release/ | grep -i '^cedar_policy\|libcedar_policy' | head -1)
+          lib=$(ls ../jolt-cedar/native/target/release/ | grep -E 'libcedar_policy\.(so|dylib)$|^cedar_policy\.dll$' | head -1)
           echo "JOLT_CEDAR_LIB=$PWD/../jolt-cedar/native/target/release/$lib" >> "$GITHUB_ENV"
       - name: Test (unix)
         if: runner.os != 'Windows'
