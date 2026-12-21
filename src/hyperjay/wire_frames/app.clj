@@ -53,6 +53,20 @@
                :on-click #(go! :fleet-home)}]
    [:nav-item {:label "Create VM" :icon :plus :selected (= :create-vm (:screen @nav))
                :on-click #(go! :create-vm)}]
+   (let [vms (vm/list-vms)]
+     (when (seq vms)
+       [:nav-section {:title "Virtual Machines"}]
+       (doall (for [v vms]
+                ^{:key (:id v)}
+                [:nav-item {:label (:name v)
+                            :icon  (case (:state v)
+                                     :running :play
+                                     :booting :loader
+                                     :paused :pause
+                                     :failed :alert-triangle
+                                     :square)
+                            :selected (= (:id v) (:selected-vm @nav))
+                            :on-click #(do (swap! nav assoc :selected-vm (:id v) :screen :display))}]))))
    [:nav-section {:title "VM"}]
    [:nav-item {:label "Display" :icon :monitor :selected (= :display (:screen @nav))
                :on-click #(go! :display)}]
@@ -404,13 +418,13 @@
                 :columns [{:title "Name" :width 240} {:title "Taken" :width 220}
                           {:title "Size MiB" :width 120} {:title "" :width 80}]}
         (doall (mapcat (fn [s]
-                       [[:table-row false]
-                        [:table-cell-text {:text (:name s)}]
-                        [:table-cell-text {:text (:ts s)}]
-                        [:table-cell-text {:text (str (:size-mib s))}]
-                        [:confirm-popover {:id (str "del-" (:id s)) :title "Delete snapshot?"
-                                           :confirm-label "Delete" :danger true
-                                           :on-click #(vm/delete-snapshot! (:selected-vm @nav) (:name s))}]]
+                         [[:table-row false]
+                          [:table-cell-text {:text (:name s)}]
+                          [:table-cell-text {:text (:ts s)}]
+                          [:table-cell-text {:text (str (:size-mib s))}]
+                          [:confirm-popover {:id (str "del-" (:id s)) :title "Delete snapshot?"
+                                             :confirm-label "Delete" :danger true
+                                             :on-click #(vm/delete-snapshot! (:selected-vm @nav) (:name s))}]])
                        snaps))]
        [:empty-state {:title "No snapshots" :icon :camera
                       :description "Take one before the next upgrade." :action "Take"}])]))
@@ -426,12 +440,12 @@
      [:table {:id "devices"
               :columns [{:title "Kind" :width 140} {:title "Detail" :width 320}
                         {:title "Attached" :width 120}]}
-      (doall (mapcat (fn [d])
-                     [[:table-row false]
-                      [:table-cell-text {:text (name (:kind d))}]
-                      [:table-cell-text {:text (:detail d)}]
-                      [:switch {:label (str "Enable " (:name d)) :checked true :on-change #(vm/device-toggle! (:id d))}]]
-                     devs))]]))
+      (doall (mapcat (fn [d]
+               [[:table-row false]
+                [:table-cell-text {:text (name (:kind d))}]
+                [:table-cell-text {:text (:detail d)}]
+                [:switch {:label (str "Enable " (:name d)) :checked true :on-change #(vm/device-toggle! (:id d))}]])
+              devs))]]))
 
 ;; ---- 08 logs tab ----------------------------------------------------------
 
