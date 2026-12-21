@@ -1,16 +1,16 @@
 {:paths ["src" "test"
-         "/home/jm/projects/jolt/jolt-ui-test/src"
-         "/home/jm/projects/jolt/glimmer-cui/src"
-         "/home/jm/projects/jolt/jolt-microvm/src"
-         "/home/jm/projects/jolt/jolt-libkrun/src"
-         "/home/jm/projects/jolt/jolt-oci/src"
-         "/home/jm/projects/jolt/jolt-tapmasq/src"
-         "/home/jm/projects/jolt/jolt-exec/src"
-         "/home/jm/projects/jolt/jolt-pty/src"
-         "/home/jm/projects/jolt/jolt-sandbox/src"
-         "/home/jm/projects/jolt/jolt-cedar/src"
-         "/home/jm/projects/jolt/jolt-framebuffer/src"
-         "/home/jm/projects/jolt/tbd/src"]
+         "../jolt-ui-test/src"
+         "../glimmer-cui/src"
+         "../jolt-microvm/src"
+         "../jolt-libkrun/src"
+         "../jolt-oci/src"
+         "../jolt-tapmasq/src"
+         "../jolt-exec/src"
+         "../jolt-pty/src"
+         "../jolt-sandbox/src"
+         "../jolt-cedar/src"
+         "../jolt-framebuffer/src"
+         "../tbd/src"]
  :deps {jolt-lang/glimmer {:git/url "https://github.com/jolt-lang/glimmer" :git/tag "v0.2.3" :git/sha "d5e1a3933a4fb2a67c9027f482132a53fda7eeed"}
         jlt-commons/cui-jolt {:git/url "https://github.com/jlt-commons/cui-jolt" :git/sha "a981b6cd3e99d1866497306b5afa5e70a640d46c"}
         jolt-lang/http-client {:git/url "https://github.com/jolt-lang/http-client" :git/sha "03267126e0bebe172936e9618b9ff6cd678edaac"}
