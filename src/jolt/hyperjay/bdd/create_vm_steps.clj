@@ -133,6 +133,10 @@
    [#"^(?:Given|When|Then|And) the pull state is set to \"([^\"]+)\"$"
     (fn [s] (swap! app/wizard assoc :pull-state (keyword s)) true)]
 
+   [#"^(?:Given|When|Then|And) the pull state is \"([^\"]+)\"$"
+    (fn [s] (assert! (= (keyword s) (:pull-state @app/wizard))
+                     (str "pull-state " (:pull-state @app/wizard))) true)]
+
    ;; ─── assertions ───────────────────────────────────────────────────────
    [#"^(?:Given|When|Then|And) the wizard step is (\d+)$"
     (fn [n] (assert! (= (parse-long n) (:step @app/wizard))
