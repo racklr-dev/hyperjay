@@ -4,8 +4,8 @@
   the surface renders identically with or without a guest."
   (:require [hyperjay.wire-frames.live :as live]
             [hyperjay.wire-frames.stub-vm :as stub]
-            [hyperjay.vm :as loom]
-            [hyperjay.cards :as cards]))
+            [jolt.hyperjay.vm :as loom]
+            [jolt.hyperjay.cards :as cards]))
 
 (def force-stub (atom false))
 (defn available? [] (and (not @force-stub) (live/available?)))

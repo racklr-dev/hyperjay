@@ -20,7 +20,7 @@
     (let [t (app/display-tab)]
       (is (if (gl/available?)
             (some (fn [x] (and (coll? x) (= :image (first x)))) (tree-seq coll? seq t))
-            (str/includes? (render app/display-tab) "[stub framebuffer 1920x1080]")))))
+            (str/includes? (render app/display-tab) "[stub framebuffer 1920x1080]"))))))
 
 (deftest state-branches
   (testing "each vm state renders its own display branch"
@@ -35,16 +35,16 @@
       (live/gpu-sink {:width 4 :height 4})
       (is (> (live/frame-sig) s0)))))
 
-
 (deftest blit-paths
   (testing "kitty and ansi blit both reach the stream"
     (let [k (java.io.StringWriter.) a (java.io.StringWriter.)]
       (gl/kitty-blit! 4 4 (gl/test-pattern 4 4) k)
       (gl/ansi-blit! 4 4 a)
       (is (str/includes? (str k) (str (char 27) "_G")))
-      (is (str/includes? (str a) (str (char 27) "[48")))))
+      (is (str/includes? (str a) (str (char 27) "[48"))))))
 
 (defn -main []
   (renderer-variant) (state-branches) (damage-sig-advances) (blit-paths)
-  (println :matrix-ok)))
-)
+  (println :matrix-ok))
+
+(-main)

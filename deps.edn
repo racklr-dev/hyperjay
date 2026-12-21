@@ -8,7 +8,11 @@
          "/home/jm/projects/jolt/jolt-exec/src"
          "/home/jm/projects/jolt/jolt-pty/src"
          "/home/jm/projects/jolt/jolt-sandbox/src"
-         "/home/jm/projects/jolt/jolt-cedar/src"]
+         "/home/jm/projects/jolt/jolt-cedar/src"
+         "/home/jm/projects/jolt/jolt-framebuffer/src"]
  :deps {jolt-lang/glimmer {:git/url "https://github.com/jolt-lang/glimmer" :git/tag "v0.2.3" :git/sha "d5e1a3933a4fb2a67c9027f482132a53fda7eeed"}
         jlt-commons/cui-jolt {:git/url "https://github.com/jlt-commons/cui-jolt" :git/sha "a981b6cd3e99d1866497306b5afa5e70a640d46c"}
-        jolt-lang/http-client {:git/url "https://github.com/jolt-lang/http-client" :git/sha "03267126e0bebe172936e9618b9ff6cd678edaac"}}}
+        jolt-lang/http-client {:git/url "https://github.com/jolt-lang/http-client" :git/sha "03267126e0bebe172936e9618b9ff6cd678edaac"}
+        ;; restored display canvas (geometry_test) needs the GL/GTK backends
+        jolt-lang/glimmer-gl {:git/url "https://github.com/jolt-lang/glimmer-gl" :git/sha "8e74cdf6da29e9f2a9f093c07cbd45a307b5101c"}
+        jolt-lang/glimmer-gtk {:git/url "https://github.com/jolt-lang/glimmer-gtk" :git/sha "3d46afcd1f0c50d26483dd8e20f76cb3433602a6"}}}
