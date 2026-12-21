@@ -28,6 +28,19 @@
 (defonce console-mode (r/atom :serial))
 (defonce console-buffer (r/atom ""))
 (defonce dev-filter (r/atom :all))
+
+(defonce lease-line (atom ""))
+
+(defonce wiz-name-ref (atom nil))
+(defonce wiz-back-ref (atom nil))
+(defonce wiz-next-ref (atom nil))
+(defonce wiz-cancel-ref (atom nil))
+(defonce wizard-create-ref (atom nil))
+
+(defn lease-ip-from
+  "IP field (3rd) of a dnsmasq-style lease line."
+  [line]
+  (nth (str/split (str/trim line) #"\s+") 2 nil))
 (defonce log-level (r/atom :all))
 (defonce follow? (r/atom true))
 
@@ -61,7 +74,7 @@
                 [:nav-item {:label (:name v)
                             :icon  (case (:state v)
                                      :running :play
-                                     :booting :loader
+                                     :booting :square
                                      :paused :pause
                                      :failed :alert-triangle
                                      :square)
@@ -132,7 +145,7 @@
       (doall (mapcat vm-row (vm/list-vms)))]
      [:empty-state {:title "No VMs" :icon :server :description "Create one to see it here."
                     :action "New VM"}])
-   [vm-toolbar]])
+   (vm-toolbar)])
 
 ;; ---- vm-toolbar fragment --------------------------------------------------
 
@@ -152,7 +165,7 @@
 ;; ---- 01 create-vm wizard --------------------------------------------------
 
 (def default-wizard
-  {:name "" :image "alpine:3.20" :profile :desktop-x11
+  {:name "vm-1" :image "alpine:3.20" :profile :desktop-x11
    :mode :virtualize :cpus 2 :mem-mib 2048
    :storage? true :storage-mib 2048 :storage-format :qcow2
    :share? false :shares [] :share-readonly? true
@@ -190,6 +203,21 @@
 
 (defn- all-valid? [] (step-valid? 6))
 
+(defn wizard-next-enabled?
+  "True when the Next button should be enabled on the current step."
+  []
+  (let [step (:step @wizard)]
+    (and (< step 6)
+         (step-valid? step)
+         (not (:creating? @wizard)))))
+
+(defn wizard-create-enabled?
+  "True when the Create button should be enabled on the current step."
+  []
+  (and (= (:step @wizard) 6)
+       (all-valid?)
+       (not (:creating? @wizard))))
+
 (defn- create-from-wizard! []
   (let [w @wizard]
     (when (and (not (:creating? w))
@@ -199,16 +227,16 @@
       (swap! wizard assoc :creating? true :create-error nil)
       (try
         (let [{:keys [id]} (vm/create-vm!
-                            {:name       (:name w)
-                             :profile    (:profile w)
-                             :image      (:image w)
-                             :cpus       (:cpus w)
-                             :memory-mib (:mem-mib w)})]
+                             {:name       (:name w)
+                              :profile    (:profile w)
+                              :image      (:image w)
+                              :cpus       (:cpus w)
+                              :memory-mib (:mem-mib w)})]
           (swap! wizard (constantly default-wizard))
           (swap! nav assoc :selected-vm id :screen :display))
         (catch Exception e
           (swap! wizard assoc :creating? false
-                 :create-error (or (ex-message e) (str e))))))))
+                             :create-error (or (ex-message e) (str e))))))))
 
 (defn- stepper []
   [:stepper {:id "wiz" :current (:step @wizard) :steps (mapv name wizard-steps)}])
@@ -219,13 +247,12 @@
    [stepper]
    (case (:step @wizard)
      0 [:column {:gap 8}
-        [:input {:id "wiz-name" :test-id :wiz-name :label "Name" :value (:name @wizard)
+        [:input {:id "wiz-name" :test-id :wiz-name :label "Name" :ref #(reset! wiz-name-ref %) :value (:name @wizard)
                  :on-change #(swap! wizard assoc :name %)}]
         (when (str/blank? (:name @wizard))
           [:alert {:title "Name is required"
                    :description "Pick something memorable."
                    :tone :warning}])]
-     ;; STEP 1 — Image picker
      1 [:column {:gap 8}
         [:heading {:text "Image" :level 4}]
         (let [opts (wizard-image-list)
@@ -235,17 +262,16 @@
                     :on-change #(swap! wizard assoc :image (nth opts %))}])
         [:text {:text (str "OS derived from image: "
                            (name (os-from-image (:image @wizard))))}]]
-     ;; STEP 2 — Profile
      2 [:column {:gap 8}
         [:heading {:text "Profile" :level 4}]
         [:radio-cards {:id "wiz-profile"
                        :choices (mapv (fn [[k p]] {:title (:name p)
                                                    :description (:desc p)})
                                       cards/profiles)
-                       :index (or ((zipmap (vec (keys cards/profiles)) (range)) (:profile @wizard)) 0)
+                       :index (or ((zipmap (vec (keys cards/profiles)) (range))
+                                  (:profile @wizard)) 0)
                        :on-change #(swap! wizard assoc
                                           :profile (nth (vec (keys cards/profiles)) %))}]]
-     ;; STEP 3 — Resources
      3 [:column {:gap 8}
         [:number {:id "wiz-mem" :label "Memory (MiB)" :value (:mem-mib @wizard)
                   :min 512 :max 65536 :step 512
@@ -253,7 +279,6 @@
         [:number {:id "wiz-cpus" :label "CPUs" :value (:cpus @wizard)
                   :min 1 :max 16 :step 1
                   :on-change #(swap! wizard assoc :cpus %)}]]
-     ;; STEP 4 — Storage
      4 [:column {:gap 8}
         [:switch {:label "Custom disk size / format"
                   :checked (:storage? @wizard)
@@ -261,7 +286,6 @@
         [:text {:text (if (:storage? @wizard)
                         "qcow2, 2048 MiB"
                         "Default disk image; created on first boot.")}]]
-     ;; STEP 5 — Sharing
      5 [:column {:gap 8}
         [:switch {:label "Share with host"
                   :checked (:share? @wizard)
@@ -269,43 +293,40 @@
         [:checkbox {:label "Read-only"
                     :checked (:share-readonly? @wizard)
                     :on-change #(swap! wizard assoc :share-readonly? %)}]]
-     ;; STEP 6 — Review
      6 [:column {:gap 8}
         [:inspector {:id "wiz-review"}
-         [:prop {:label "Name"    :value (:name @wizard)}]
-         [:prop {:label "Image"   :value (:image @wizard)}]
-         [:prop {:label "OS"      :value (name (os-from-image (:image @wizard)))}]
-         [:prop {:label "Profile" :value (name (:profile @wizard))}]
-         [:prop {:label "Memory"  :value (str (:mem-mib @wizard) " MiB")}]
-         [:prop {:label "vCPUs"   :value (str (:cpus @wizard) " cores")}]
-         [:prop {:label "Storage" :value (if (:storage? @wizard)
+         [:prop-text {:label "Name"    :value (:name @wizard)}]
+         [:prop-text {:label "Image"   :value (:image @wizard)}]
+         [:prop-text {:label "OS"      :value (name (os-from-image (:image @wizard)))}]
+         [:prop-text {:label "Profile" :value (name (:profile @wizard))}]
+         [:prop-text {:label "Memory"  :value (str (:mem-mib @wizard) " MiB")}]
+         [:prop-text {:label "vCPUs"   :value (str (:cpus @wizard) " cores")}]
+         [:prop-text {:label "Storage" :value (if (:storage? @wizard)
                                            "qcow2, 2048 MiB"
                                            "default")}]
-         [:prop {:label "Shares"  :value (str (count (:shares @wizard)))}]]
+         [:prop-text {:label "Shares"  :value (str (count (:shares @wizard)))}]]
         (when (:create-error @wizard)
           [:alert {:title "Could not create VM"
                    :description (:create-error @wizard)
                    :tone :danger}])])
    [:row {:gap 8 :justify :end}
-    (let [step (:step @wizard)
-          busy (:creating? @wizard)]
-      [:button {:test-id :wiz-back :label "Back" :variant :ghost
-                :disabled (or (= 0 step) busy)
-                :on-click #(swap! wizard update :step dec)}]
-      (when (< step 6)
-        [:button {:test-id :wiz-next :label "Next" :variant :primary
-                  :disabled (or (not (step-valid? step)) busy)
-                  :on-click #(swap! wizard update :step inc)}])
-      (when (= step 6)
-        [:confirm-button {:test-id :wizard-create
-                          :label (if busy "Creating…" "Create Virtual Machine")
-                          :variant :primary
-                          :icon (when-not busy :check)
-                          :disabled (or (not (all-valid?)) busy)
-                          :on-click create-from-wizard!}])
-      [:button {:test-id :wiz-cancel :label "Cancel" :variant :ghost :disabled busy
-                :on-click #(do (reset! wizard default-wizard)
-                               (go! :fleet-home))}])]])
+    [:button {:test-id :wiz-back :ref #(reset! wiz-back-ref %) :label "Back" :variant :ghost
+              :disabled (or (= 0 (:step @wizard)) (:creating? @wizard))
+              :on-click #(swap! wizard update :step dec)}]
+    (when (< (:step @wizard) 6)
+      [:button {:test-id :wiz-next :ref #(reset! wiz-next-ref %) :label "Next" :variant :primary
+                :disabled (or (not (step-valid? (:step @wizard))) (:creating? @wizard))
+                :on-click #(when (and (step-valid? (:step @wizard)) (not (:creating? @wizard)))
+                             (swap! wizard update :step inc))}])
+    (when (= (:step @wizard) 6)
+      [:confirm-button {:test-id :wizard-create :ref #(reset! wizard-create-ref %)
+                        :label (if (:creating? @wizard) "Creating…" "Create Virtual Machine")
+                        :variant :primary
+                        :icon (when-not (:creating? @wizard) :check)
+                        :on-click create-from-wizard!}])
+    [:button {:test-id :wiz-cancel :ref #(reset! wiz-cancel-ref %) :label "Cancel" :variant :ghost :disabled (:creating? @wizard)
+              :on-click #(do (reset! wizard default-wizard)
+                             (go! :fleet-home))}]]])
 
 ;; ---- 03 display tab -------------------------------------------------------
 
@@ -561,23 +582,23 @@
     [:column {:width :fill :height :fill}
      (app-shell
       (case s
-        :fleet-home [fleet-home]
-        :create-vm [create-vm]
-        :vm-toolbar [vm-toolbar]
-        :display [display-tab]
-        :console [console-tab]
-        :inspector [inspector-tab]
-        :snapshots [snapshots-tab]
-        :devices [devices-tab]
-        :logs [logs-tab]
-        :settings [settings]
-        :feedback-patterns [feedback-patterns]
-        :sandboxes-tab [stubs/sandboxes-tab]
-        :sandbox-run-dialog [stubs/sandbox-run-dialog]
-        :flake-builder [stubs/flake-builder]
-        :agent-access-settings [stubs/agent-access-settings]
-        :agent-access-tab [stubs/agent-access-tab]
-        :cedar-policy-manager [stubs/cedar-policy-manager]
-        :cedar-policy-editor [stubs/cedar-policy-editor]
-        [fleet-home]))
-     (when (:palette-open? @nav) [command-palette])]))
+        :fleet-home (fleet-home)
+        :create-vm (create-vm)
+        :vm-toolbar (vm-toolbar)
+        :display (display-tab)
+        :console (console-tab)
+        :inspector (inspector-tab)
+        :snapshots (snapshots-tab)
+        :devices (devices-tab)
+        :logs (logs-tab)
+        :settings (settings)
+        :feedback-patterns (feedback-patterns)
+        :sandboxes-tab (stubs/sandboxes-tab)
+        :sandbox-run-dialog (stubs/sandbox-run-dialog)
+        :flake-builder (stubs/flake-builder)
+        :agent-access-settings (stubs/agent-access-settings)
+        :agent-access-tab (stubs/agent-access-tab)
+        :cedar-policy-manager (stubs/cedar-policy-manager)
+        :cedar-policy-editor (stubs/cedar-policy-editor)
+        (fleet-home)))
+     (when (:palette-open? @nav) (command-palette))]))
