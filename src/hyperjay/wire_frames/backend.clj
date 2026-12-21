@@ -3,7 +3,9 @@
   live jolt backend when KVM/preflight is up and to the stub otherwise, so
   the surface renders identically with or without a guest."
   (:require [hyperjay.wire-frames.live :as live]
-            [hyperjay.wire-frames.stub-vm :as stub]))
+            [hyperjay.wire-frames.stub-vm :as stub]
+            [hyperjay.vm :as loom]
+            [hyperjay.cards :as cards]))
 
 (def force-stub (atom false))
 (defn available? [] (and (not @force-stub) (live/available?)))
@@ -24,11 +26,34 @@
 (defn send-key! [id k] (if (available?) (live/send-key! id k) nil))
 (defn images [] (if (available?) (live/images) []))
 (defn lease-ip [mac] (if (available?) (live/lease-ip mac) nil))
-(defn frame [] (if (available?) (live/frame) nil))
+(defn frame [& [id]] (if (available?) (live/frame) nil))  ; id reserved for per-vm frames
 (defn settings [] (if (available?) (live/settings) (stub/settings)))
 
 ;; ---- action side effects: live where a guest effect exists, stub otherwise ----
-(defn create-vm! [name image] (if (available?) (live/create-vm! name image) (stub/create-vm! name image)))
+;; ---- create: the wizard bridge. A spec map {:name :profile :image :cpus
+;; :memory-mib} builds a card via cards/make-card and boots it through the
+;; loom (jolt.hyperjay.vm/start-card!), returning {:id :state :booting}. The
+;; legacy (name image) arity keeps the sandbox screens working. ----
+(defn create-vm!
+  ([{:keys [profile image cpus memory-mib name] :as spec}]
+   (when-not (and profile image)
+     (throw (ex-info "create-vm! needs :profile and :image" {:spec spec}))
+     (if (available?)
+       (let [card  (cards/make-card profile image)
+             card' (cond-> card
+                     cpus       (assoc-in [:opts :cpus] cpus)
+                     memory-mib (assoc-in [:opts :memory-mib] memory-mib)
+                     name       (assoc :name name))
+             id    (loom/start-card! card')]
+         {:id id :state :booting})
+       (let [v (stub/create-vm! (or name "vm") (or image "alpine:3.20"))]
+         {:id (:id v) :state :booting}))))
+  ([name image] (if (available?) (live/create-vm! name image) (stub/create-vm! name image))))
+
+(defn pause-vm  [id] (loom/pause!  id) id)
+(defn resume-vm [id] (loom/resume! id) id)
+(defn reboot-vm [id] (loom/reboot! id) id)
+(defn send-mouse! [id ev] (loom/send-mouse-event! id ev))
 (defn run-sandbox! [draft] (if (available?) (live/run-sandbox! draft) (stub/run-sandbox! draft)))
 (defn cancel-sandbox! [id] (if (available?) (live/cancel-sandbox! id) (stub/cancel-sandbox! id)))
 (defn rerun-sandbox! [id] (if (available?) (live/rerun-sandbox! id) (stub/rerun-sandbox! id)))

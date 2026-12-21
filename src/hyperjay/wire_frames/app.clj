@@ -7,8 +7,8 @@
             [hyperjay.wire-frames.backend :as vm]
             [hyperjay.wire-frames.gl :as gl]
             [hyperjay.wire-frames.screens :as stubs]
-            [jolt.hyperjay.cards :as cards]
-            [jolt.hyperjay.vm :as loom]
+
+            [hyperjay.vm :as loom]
             [clojure.string :as str]))
 
 ;; ---- navigation state -----------------------------------------------------
@@ -53,6 +53,18 @@
                :on-click #(go! :fleet-home)}]
    [:nav-item {:label "Create VM" :icon :plus :selected (= :create-vm (:screen @nav))
                :on-click #(go! :create-vm)}]
+   (let [vms (vm/list-vms)]
+     (when (seq vms)
+       [:nav-section {:title "Virtual Machines"}]
+       (doall (for [v vms]
+                ^{:key (:id v)}
+                [:nav-item {:label (:name v)
+                            :icon  (case (:state v)
+                                     :running :play :booting :loader
+                                     :paused :pause :failed :alert-triangle
+                                     :square)
+                            :selected (= (:id v) (:selected-vm @nav))
+                            :on-click #(do (swap! nav assoc :selected-vm (:id v) :screen :display))}]))))
    [:nav-section {:title "VM"}]
    [:nav-item {:label "Display" :icon :monitor :selected (= :display (:screen @nav))
                :on-click #(go! :display)}]
@@ -149,6 +161,13 @@
 ;; was: [:basics :os :resources :image :storage :sharing :review]
 (def wizard-steps [:basics :image :profile :resources :storage :sharing :review])
 
+(def wizard-profiles
+  {:x11-desktop {:title "X11 desktop" :icon :monitor :description "Xorg + openbox + xterm"}
+   :wayland-desktop {:title "Wayland desktop" :icon :monitor :description "Weston/Sway"}
+   :single-x11-app {:title "Single X11 app" :icon :app-window :description "One app fullscreen"}
+   :xfce4-desktop {:title "XFCE4 desktop" :icon :layout :description "Full desktop"}
+   :headless {:title "Headless" :icon :terminal :description "Serial console only"}})
+
 (def wizard-images
   "Fallback image list; live mode replaces it with jolt-oci tags. Only valid OCI refs."
   ["alpine:3.20" "debian:bookworm-slim" "ubuntu:24.04" "ghcr.io/owner/app:v1"])
@@ -206,49 +225,88 @@
      0 [:column {:gap 8}
         [:input {:id "wiz-name" :test-id :wiz-name :label "Name" :value (:name @wizard)
                  :on-change #(swap! wizard assoc :name %)}]
-        [:alert {:title "Name is required" :description "Pick something memorable." :tone :warning}]]
+        (when (str/blank? (:name @wizard))
+          [:alert {:title "Name is required"
+                   :description "Pick something memorable."
+                   :tone :warning}])]
+     ;; STEP 1 — Image picker (was step 3)
      1 [:column {:gap 8}
-        [:heading {:text "Guest OS" :level 4}]
-        [:radio-cards {:id "wiz-os"
-                       :choices [{:title "Linux" :icon :terminal}
-                                 {:title "Windows" :icon :grid-3x3}]
-                       :index ({:linux 0 :windows 1} (:os @wizard))
-                       :on-change #(swap! wizard assoc :os ([:linux :windows] %))}]]
-     2 [:column {:gap 8}
-        [:number {:id "wiz-mem" :label "Memory (MiB)" :value (:mem-mib @wizard)
-                  :min 512 :max 65536 :step 512
-                  :on-change #(swap! wizard assoc :mem-mib %)}]
-        [:number {:id "wiz-cpus" :label "CPUs" :value (:cpus @wizard)
-                  :min 1 :max 16 :step 1
-                  :on-change #(swap! wizard assoc :cpus %)}]]
-     3 [:column {:gap 8}
-        [:select {:id "wiz-image" :label "Image"
+        [:heading {:text "Image" :level 4}]
+        [:select {:id "wiz-image" :test-id :wiz-image :label "Image"
                   :items (wizard-image-list)
                   :index (or ((zipmap (wizard-image-list) (range)) (:image @wizard)) 0)
                   :on-change #(swap! wizard assoc :image (nth (wizard-image-list) %))}]
-        [:progress {:value 0.6}]]
+        [:text {:text (str "OS derived from image: "
+                           (name (os-from-image (:image @wizard))))}]]
+     ;; STEP 2 — Profile (was step 1 as "OS")
+     2 [:column {:gap 8}
+        [:heading {:text "Profile" :level 4}]
+        [:radio-cards {:id "wiz-profile" :test-id :wiz-profile
+                       :choices (mapv (fn [[k p]] {:title (:name p)
+                                                   :description (:desc p)})
+                                      wizard-profiles)
+                       :index (.indexOf (vec (keys wizard-profiles))
+                                        (:profile @wizard))
+                       :on-change #(swap! wizard assoc
+                                          :profile (nth (vec (keys wizard-profiles)) %))}]]
+     ;; STEP 3 — Resources (was step 2)
+     3 [:column {:gap 8}
+        [:number {:id "wiz-mem" :test-id :wiz-mem :label "Memory (MiB)" :value (:mem-mib @wizard)
+                  :min 512 :max 65536 :step 512
+                  :on-change #(swap! wizard assoc :mem-mib %)}]
+        [:number {:id "wiz-cpus" :test-id :wiz-cpus :label "CPUs" :value (:cpus @wizard)
+                  :min 1 :max 16 :step 1
+                  :on-change #(swap! wizard assoc :cpus %)}]]
+     ;; STEP 4 — Storage
      4 [:column {:gap 8}
-        [:switch {:label "Virtualize storage"
+        [:switch {:label "Custom disk size / format" :checked (:storage? @wizard)
                   :on-change #(swap! wizard assoc :storage? %)}]
-        [:text {:text "qcow2, 8 GiB default"}]]
+        [:text {:text (if (:storage? @wizard)
+                        "qcow2, 2048 MiB"
+                        "Default disk image; created on first boot.")}]]
+     ;; STEP 5 — Sharing
      5 [:column {:gap 8}
-        [:switch {:label "Share with host"
+        [:switch {:label "Share with host" :checked (:share? @wizard)
                   :on-change #(swap! wizard assoc :share? %)}]
-        [:checkbox {:label "Read-only"}]]
+        [:checkbox {:label "Read-only" :checked (:share-readonly? @wizard)
+                    :on-change #(swap! wizard assoc :share-readonly? %)}]]
+     ;; STEP 6 — Review (structured, not raw text)
      6 [:column {:gap 8}
-        [:inspector {:id "wiz-review"}
-         [:text {:text (str "name " (:name @wizard) " os " (name (:os @wizard))
-                            " mem " (:mem-mib @wizard) " cpus " (:cpus @wizard)
-                            " image " (:image @wizard))}]]
-        [:confirm-button {:test-id :wizard-create :label "Create" :variant :primary :icon :check
-                          :on-click (fn [] (vm/create-vm! (:name @wizard) (:image @wizard)) (select-vm! (first (vm/list-vms))) (go! :display))}]])
+        [:inspector {:id "wiz-review" :test-id :wiz-review}
+         [:prop {:label "Name"    :value (:name @wizard)}]
+         [:prop {:label "Image"   :value (:image @wizard)}]
+         [:prop {:label "OS"      :value (name (os-from-image (:image @wizard)))}]
+         [:prop {:label "Profile" :value (name (:profile @wizard))}]
+         [:prop {:label "Memory"  :value (str (:mem-mib @wizard) " MiB")}]
+         [:prop {:label "vCPUs"   :value (str (:cpus @wizard) " cores")}]
+         [:prop {:label "Storage" :value (if (:storage? @wizard)
+                                           "qcow2, 2048 MiB"
+                                           "default")}]
+         [:prop {:label "Shares"  :value (str (count (:shares @wizard)))}]]
+        (when (:create-error @wizard)
+          [:alert {:title "Could not create VM"
+                   :description (:create-error @wizard)
+                   :tone :danger}])])])
    [:row {:gap 8 :justify :end}
-    [:button {:test-id :wiz-back :label "Back" :variant :ghost :disabled (= 0 (:step @wizard))
-              :on-click #(swap! wizard update :step dec)}]
-    [:button {:test-id :wiz-next :label "Next" :variant :primary
-              :disabled (= 6 (:step @wizard))
-              :on-click #(swap! wizard update :step inc)}]
-    [:button {:test-id :wiz-cancel :label "Cancel" :variant :ghost :on-click (fn [] (reset! wizard {:name "" :os :linux :mem-mib 2048 :cpus 2 :image "alpine:latest" :storage? true :share? false :step 0}) (go! :fleet-home))}]]])
+    (let [step (:step @wizard)
+          busy (:creating? @wizard)]
+      [:button {:test-id :wiz-back :label "Back" :variant :ghost
+                :disabled (or (= 0 step) busy)
+                :on-click #(swap! wizard update :step dec)}]
+      (when (< step 6)
+        [:button {:test-id :wiz-next :label "Next" :variant :primary
+                  :disabled (or (not (step-valid? step)) busy)
+                  :on-click #(swap! wizard update :step inc)}])
+      (when (= step 6)
+        [:confirm-button {:test-id :wizard-create
+                          :label (if busy "Creating…" "Create Virtual Machine")
+                          :variant :primary
+                          :icon (when-not busy :check)
+                          :disabled (or (not (all-valid?)) busy)
+                          :on-click create-from-wizard!}])
+      [:button {:test-id :wiz-cancel :label "Cancel" :variant :ghost :disabled busy
+                :on-click #(do (reset! wizard default-wizard)
+                               (go! :fleet-home))})]]
 
 ;; ---- 03 display tab -------------------------------------------------------
 
@@ -274,18 +332,31 @@
                    (do (swap! test-state assoc :renderer :gl) [:image {:tex (gl/ensure-tex 1920 1080)
                             :width {:kind 1 :value 1920}
                             :height {:kind 1 :value 1080}}])
-                   (if-let [f (vm/frame)]
+                   (if-let [f (vm/frame (:id v))]
                      [:text {:text (str "[guest frame "
                                         (if (map? f) (str (:width f) "x" (:height f)) "live") "]")}]
-                     [:text {:text "[stub framebuffer 1920x1080]"}]))]]
+                     [:text {:text "[waiting for first scanout…]"]}]))]]
        :booting [:column {:gap 8 :align :center}
                  [:spinner {:size 32}]
                  [:text {:text "booting..."}]
                  [:button {:label "Cancel" :variant :ghost :on-click #(go! :fleet-home)}]]
-       :error [:column {:gap 8}
-               [:alert {:title "Display error" :description "drm modeset failed." :tone :danger
+       :queued [:column {:gap 8 :align :center}
+                [:spinner {:size 32}]
+                [:text {:text "queued…}"]]
+       :paused [:column {:gap 8 :align :center}
+                [:status-tag {:label "Paused" :status :warning}]
+                [:button {:label "Resume" :variant :primary
+                          :on-click #(vm/resume-vm (:id v))}]
+                [:button {:label "Stop" :variant :ghost
+                          :on-click #(vm/stop-vm (:id v))}]]
+       (:failed :error) [:column {:gap 8}
+               [:alert {:title "Boot failed"
+                        :description (or (:error v) "See logs.") :tone :danger
                         :dismissible false}]
-               [:button {:label "Retry" :icon :refresh-cw :variant :outline :on-click #(swap! nav assoc :screen :display)}]]
+               [:button {:label "Retry" :icon :refresh-cw :variant :outline
+                         :on-click #(vm/start-vm (:id v))}]
+               [:button {:label "View logs" :variant :ghost
+                         :on-click #(swap! nav assoc :screen :logs)}]]
        [:empty-state {:title "VM stopped" :icon :monitor
                       :description "Start the VM to see its display." :action "Start"}])
      [:row {:gap 8}
