@@ -335,7 +335,7 @@
                    (if-let [f (vm/frame (:id v))]
                      [:text {:text (str "[guest frame "
                                         (if (map? f) (str (:width f) "x" (:height f)) "live") "]")}]
-                     [:text {:text "[waiting for first scanout…]"]}]))
+                     [:text {:text "[waiting for first scanout…]"]}]))]])
        :booting [:column {:gap 8 :align :center}
                  [:spinner {:size 32}]
                  [:text {:text "booting..."}]
