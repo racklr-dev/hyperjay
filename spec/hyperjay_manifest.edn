@@ -1,0 +1,35 @@
+{:cases
+ [{:name "home-empty" :surface :cui :view :hyperjay/bench
+   :size [680 1080]
+   :steps [{:expect :screenshot :path "/tmp/hj_home.png"}]}
+  {:name "wasm-home-semantic" :surface :cui-wasm
+   :steps [{:do :goto :url "http://localhost:8765/#/app/hyperjay?a11y=1"}
+           {:expect :screenshot :path "/tmp/hj_wasm.png"}]}
+  {:name "create-vm-wizard" :surface :cui-wasm
+   :steps [{:do :goto :url "http://localhost:8765/#/app/hyperjay?a11y=1"}
+           {:do :click :target {:test-id "new-vm"}}
+           {:expect :visible :target {:test-id "wiz-next"}}
+           {:do :fill :target {:test-id "wiz-name"} :text "custom-vm"}
+           {:expect :value :target {:test-id "wiz-name"} :expected "custom-vm"}
+           {:do :click :target {:test-id "wiz-next"}}
+           {:do :click :target {:test-id "wiz-next"}}
+           {:do :click :target {:test-id "wiz-next"}}
+           {:do :click :target {:test-id "wiz-next"}}
+           {:do :click :target {:test-id "wiz-next"}}
+           {:do :click :target {:test-id "wiz-next"}}
+           {:do :click :target {:test-id "wiz-next"}}
+           {:expect :hidden :target {:test-id "wiz-next"}}
+           {:expect :visible :target {:test-id "wizard-create"}}
+           {:do :click :target {:test-id "wizard-create"}}
+           {:expect :visible :target {:test-id "wiz-name"}}]}
+  {:name "atspi-create-vm" :surface :atspi
+   :argv ["bash" "drivers/atspi_driver.sh"]
+   :steps [{:do :click :target {:role "button" :name "New VM"}}
+           {:expect :visible :target {:role "button" :name "Next"}}
+           {:expect :visible :target {:role "button" :name "Create Virtual Machine"}}
+           {:do :click :target {:role "button" :name "Next"}}
+           {:expect :visible :target {:role "button" :name "Cancel"}}]}
+  {:name "atspi-native-buttons" :surface :atspi
+   :argv ["bash" "drivers/atspi_driver.sh"]
+   :steps [{:do :click :target {:role "button" :name "Cancel"}}
+           {:expect :visible :target {:role "button" :name "New VM"}}]}]}]

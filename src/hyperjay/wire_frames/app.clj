@@ -6,7 +6,11 @@
   (:require [glimmer.ratom :as r]
             [hyperjay.wire-frames.backend :as vm]
             [hyperjay.wire-frames.gl :as gl]
-            [hyperjay.wire-frames.screens :as stubs]))
+            [hyperjay.wire-frames.screens :as stubs]
+            [hyperjay.wire-frames.image-ref :as iref]
+            [jolt.hyperjay.cards :as cards]
+            [jolt.hyperjay.vm :as loom]
+            [clojure.string :as str]))
 
 ;; ---- navigation state -----------------------------------------------------
 
@@ -25,6 +29,19 @@
 (defonce console-mode (r/atom :serial))
 (defonce console-buffer (r/atom ""))
 (defonce dev-filter (r/atom :all))
+
+(defonce lease-line (atom ""))
+
+(defonce wiz-name-ref (atom nil))
+(defonce wiz-back-ref (atom nil))
+(defonce wiz-next-ref (atom nil))
+(defonce wiz-cancel-ref (atom nil))
+(defonce wizard-create-ref (atom nil))
+
+(defn lease-ip-from
+  "IP field (3rd) of a dnsmasq-style lease line."
+  [line]
+  (nth (str/split (str/trim line) #"\s+") 2 nil))
 (defonce log-level (r/atom :all))
 (defonce follow? (r/atom true))
 
@@ -50,6 +67,20 @@
                :on-click #(go! :fleet-home)}]
    [:nav-item {:label "Create VM" :icon :plus :selected (= :create-vm (:screen @nav))
                :on-click #(go! :create-vm)}]
+   (let [vms (vm/list-vms)]
+     (when (seq vms)
+       [:nav-section {:title "Virtual Machines"}]
+       (doall (for [v vms]
+                ^{:key (:id v)}
+                [:nav-item {:label (:name v)
+                            :icon  (case (:state v)
+                                     :running :play
+                                     :booting :square
+                                     :paused :pause
+                                     :failed :alert-triangle
+                                     :square)
+                            :selected (= (:id v) (:selected-vm @nav))
+                            :on-click #(do (swap! nav assoc :selected-vm (:id v) :screen :display))}]))))
    [:nav-section {:title "VM"}]
    [:nav-item {:label "Display" :icon :monitor :selected (= :display (:screen @nav))
                :on-click #(go! :display)}]
@@ -104,7 +135,7 @@
     [:heading {:text "Fleet" :level 2}]
     [:status-tag {:label (str (count (vm/list-vms)) " running") :status :success}]
     [:spacer]
-    [:button {:label "New VM" :icon :plus :variant :primary :on-click #(go! :create-vm)}]]
+    [:button {:test-id :new-vm :label "New VM" :icon :plus :variant :primary :on-click #(go! :create-vm)}]]
    (if (seq (vm/list-vms))
      [:table {:id "fleet"
               :columns [{:title "Name" :width 220 :sortable true}
@@ -115,7 +146,7 @@
       (doall (mapcat vm-row (vm/list-vms)))]
      [:empty-state {:title "No VMs" :icon :server :description "Create one to see it here."
                     :action "New VM"}])
-   [vm-toolbar]])
+   (vm-toolbar)])
 
 ;; ---- vm-toolbar fragment --------------------------------------------------
 
@@ -134,20 +165,324 @@
 
 ;; ---- 01 create-vm wizard --------------------------------------------------
 
-(defonce wizard (r/atom {:name "" :os :linux :mem-mib 2048 :cpus 2 :image "alpine:latest"
-                         :storage? true :share? false :step 0}))
+(def default-wizard
+  {:name "vm-1" :image "alpine:3.20"
+   :image-source :catalog :image-os-filter :all :image-search ""
+   :image-search-status :idle :image-search-results []
+   :image-resolved nil :image-digest nil :manifest-open? false
+   :pull-state :not-pulled :pull-progress 0.0 :pull-phase "" :pull-error nil
+   :pull-platform :auto :pull-policy :if-not-present :pull-credentials :none
+   :pull-verify-signature? false :pull-prepull? false
+   :profile :desktop-x11 :mode :virtualize :cpus 2 :mem-mib 2048
+   :storage? true :storage-mib 2048 :storage-format :qcow2
+   :share? false :shares [] :share-readonly? true
+   :step 0 :creating? false :create-error nil})
 
-(def wizard-steps [:basics :os :resources :image :storage :sharing :review])
+(defonce wizard (r/atom default-wizard))
+
+(def wizard-steps
+  [:basics :image :profile :resources :storage :sharing :review])
+
+(def wizard-step-labels ["Basics" "Image" "Profile" "Resources" "Storage" "Sharing" "Review"])
+
+(defn fresh-wizard []
+  (assoc default-wizard :name (str "vm-" (inc (count (vm/list-vms))))))
 
 (def wizard-images
   "Fallback image list; live mode replaces it with jolt-oci tags."
-  ["alpine:latest" "debian:bookworm" "nixpkgs" "windows-server"])
+  ["alpine:3.20" "debian:bookworm-slim" "ubuntu:24.04" "ghcr.io/owner/app:v1"])
 
-(defn wizard-image-list []
+(defn- wizard-image-list []
   (let [live (vm/images)] (if (seq live) live wizard-images)))
 
+(defn- os-from-image [img]
+  (cond
+    (str/blank? img)             :unknown
+    (re-find #"(?i)windows" img) :windows
+    (re-find #"(?i)macos" img)   :macos
+    :else                        :linux))
+
+(defn- step-valid? [step]
+  (let [w @wizard]
+    (case step
+      0 (not (str/blank? (:name w)))
+      1 (and (seq (:image w))
+             (iref/valid-ref? (:image w))
+             (not= :pulling (:pull-state w))
+             (or (not= :manual (:image-source w))
+                 (some? (:image-resolved w))))
+      2 (some? (:profile w))
+      3 (and (<= 1 (:cpus w) 16) (<= 128 (:mem-mib w) 65536))
+      4 true
+      5 true
+      6 (every? step-valid? (range 6)))))
+
+(defn- all-valid? [] (step-valid? 6))
+
+(defn wizard-next-enabled?
+  "True when the Next button should be enabled on the current step."
+  []
+  (let [step (:step @wizard)]
+    (and (< step 6)
+         (step-valid? step)
+         (not (:creating? @wizard)))))
+
+(defn wizard-next! [] (when (wizard-next-enabled?) (swap! wizard update :step inc)))
+(defn wizard-back! [] (when (> (:step @wizard) 0) (swap! wizard update :step dec)))
+(defn wizard-cancel! [] (reset! wizard (fresh-wizard)) (go! :fleet-home))
+(defn- select-image! [ref]
+  (swap! wizard assoc :image ref :image-digest nil :image-resolved nil
+         :pull-state :not-pulled :pull-progress 0.0 :pull-phase ""
+         :pull-error nil :manifest-open? false))
+
+(defn wizard-create-enabled?
+  "True when the Create button should be enabled on the current step."
+  []
+  (and (= (:step @wizard) 6)
+       (all-valid?)
+       (not (:creating? @wizard))))
+
+(defn create-from-wizard! []
+  (let [w @wizard]
+    (when (and (not (:creating? w))
+               (seq (:name w))
+               (:image w)
+               (:profile w))
+      (swap! wizard assoc :creating? true :create-error nil)
+      (try
+        (let [{:keys [id]} (vm/create-vm!
+                             {:name       (:name w)
+                              :profile    (:profile w)
+                              :image      (:image w)
+                              :cpus       (:cpus w)
+                              :memory-mib (:mem-mib w)})]
+          (swap! wizard (constantly default-wizard))
+          (swap! nav assoc :selected-vm id :screen :display))
+        (catch Exception e
+          (swap! wizard assoc :creating? false
+                             :create-error (or (ex-message e) (str e))))))))
+
 (defn- stepper []
-  [:stepper {:id "wiz" :current (:step @wizard) :steps (mapv name wizard-steps)}])
+  [:stepper {:id "wiz" :current (:step @wizard) :steps wizard-step-labels}])
+
+(defn- catalog-choice [img]
+  {:title (:name img)
+   :description (str (:desc img) " · " (:size img)
+                     " · " (str/join "," (:arch img))
+                     (when (:official? img) " · Official"))})
+
+(defn- catalog-section []
+  (let [w    @wizard
+        all  (vm/catalog-images)
+        imgs (if (= :all (:image-os-filter w))
+               all
+               (filterv #(= (:image-os-filter w) (:os %)) all))
+        refs (mapv :ref imgs)
+        ix   (or (.indexOf ^java.util.List refs (:image w)) 0)
+        cur  (or (first (filter #(= (:ref %) (:image w)) imgs))
+                 (first imgs))]
+    [:column {:gap 8}
+     [:row {:gap 8 :align :center}
+      [:text {:text "OS filter"}]
+      [:segmented {:id "wiz-image-os" :test-id :wiz-image-os
+                   :items ["All" "Linux" "Windows"]
+                   :index ({:all 0 :linux 1 :windows 2} (:image-os-filter w))
+                   :on-change #(swap! wizard assoc :image-os-filter
+                                      ([:all :linux :windows] %))}]]
+     [:radio-cards {:id "wiz-image-catalog" :test-id :wiz-image-catalog
+                    :choices (mapv catalog-choice imgs)
+                    :index ix
+                    :on-change #(select-image! (nth refs %))}]
+     (when cur
+       (let [tags (:tags cur)
+             cur-tag (:tag (iref/split-ref (:image w)))
+             tix (or (.indexOf ^java.util.List (vec tags) cur-tag) 0)]
+         [:row {:gap 8 :align :center}
+          [:text {:text "Tag"}]
+          [:select {:id "wiz-image-tag" :test-id :wiz-image-tag
+                    :items (vec tags) :index tix
+                    :on-change #(select-image! (iref/replace-tag (:ref cur) (nth tags %)))}]]))]))
+
+(defn- registry-section []
+  (let [w @wizard]
+    [:column {:gap 8}
+     [:row {:gap 8 :align :center}
+      [:input {:id "wiz-image-search" :test-id :wiz-image-search
+               :label "Search images" :value (:image-search w)
+               :placeholder "alpine, ghcr.io/owner/app:tag"
+               :on-change #(swap! wizard assoc :image-search %)}]
+      [:button {:test-id :wiz-image-search-btn :label "Search" :variant :primary
+                :on-click #(do (swap! wizard assoc :image-search-status :loading
+                                      :image-search-results [])
+                               (let [res (vm/search-images (:image-search w))]
+                                 (swap! wizard assoc
+                                        :image-search-results res
+                                        :image-search-status (if (seq res) :loaded :empty))))}]]
+     (case (:image-search-status w)
+       :loading [:skeleton-group {} [:skeleton {:height 16}] [:skeleton {:height 16}]]
+       :error   [:alert {:title "Search failed" :tone :danger}]
+       :empty   [:text {:text "No matching images. Try a repo:tag or use Manual."}]
+       :loaded
+       [:table {:id "wiz-image-results"}
+        (doall (mapcat (fn [r]
+                         [[:table-row false]
+                          [:table-cell-text {:text (:ref r)}]
+                          [:table-cell-text {:text (:size r)}]
+                          [:table-cell-text {:text (str/join "," (:arch r))}]
+                          [:button {:test-id (keyword (str "use-" (:ref r)))
+                                    :label "Use"
+                                    :on-click #(select-image! (:ref r))}]])
+                       (:image-search-results w)))]
+       nil)]))
+
+(defn- local-section []
+  (let [imgs (vm/local-images)]
+    (if (seq imgs)
+      [:table {:id "wiz-local-images"}
+       (doall (mapcat (fn [r]
+                        [[:table-row false]
+                         [:table-cell-text {:text (:ref r)}]
+                         [:table-cell-text {:text (:size r)}]
+                         [:table-cell-text {:text (str (:used-by r))}]
+                         [:button {:test-id (keyword (str "local-" (:ref r)))
+                                   :label "Use"
+                                   :on-click #(do (select-image! (:ref r))
+                                                  (swap! wizard assoc :pull-state :pulled))}]])
+                      imgs))]
+      [:empty-state {:title "No cached images" :icon :drive
+                     :description "Pulled images appear here for reuse."}])))
+
+(defn- manual-section []
+  (let [w @wizard
+        ref (:image w)
+        valid? (iref/valid-ref? ref)]
+    [:column {:gap 8}
+     [:input {:id "wiz-manual-ref" :test-id :wiz-manual-ref
+              :label "Image reference" :value ref
+              :placeholder "docker.io/library/alpine:3.20@sha256:…"
+              :on-change #(swap! wizard assoc :image % :image-resolved nil
+                                 :image-digest nil :pull-state :not-pulled)}]
+     (if valid?
+       [:text {:text (str "Reference parses: registry " (:registry (iref/split-ref ref))
+                          ", repo " (:repo (iref/split-ref ref))
+                          ", tag " (:tag (iref/split-ref ref)))}]
+       [:alert {:title "Invalid reference" :tone :danger
+                :description "Use [registry/]repo[:tag][@sha256:digest]."}])
+     [:row {:gap 8}
+      [:button {:test-id :wiz-resolve
+                :label "Resolve manifest" :variant :primary
+                :disabled (not valid?)
+                :on-click #(when-let [m (vm/resolve-manifest ref)]
+                             (swap! wizard assoc :image-resolved m
+                                    :image-digest (:digest m)))}]]]))
+
+(defn- image-preview []
+  (let [w @wizard
+        ref (:image w)
+        m (:image-resolved w)
+        os (:os m)
+        arch (:arch m)
+        size (:size m)]
+    [:column {:gap 8}
+     [:row {:gap 8 :align :center}
+      [:text {:text ref :weight :semibold}]
+      [:icon-button {:test-id :wiz-image-copy :icon :copy :tooltip "Copy reference"
+                     :on-click #(do (vm/copy-to-clipboard! ref)
+                                    (toast! "Reference copied"))}]]
+     [:row {:gap 8}
+      [:badge {:text (name (or os (iref/ref->os ref)))}]
+      (when arch [:badge {:text arch}])
+      (when size [:badge {:text size}])]
+     (when (:image-digest w)
+       [:text {:text (str "digest " (:image-digest w))}])
+     (when (iref/mutable-tag? ref)
+       [:alert {:title "Mutable tag" :tone :warning
+                :description "The tag may point to different content later. Pin the digest for reproducibility."}
+        [:row {:gap 8}
+         (if (or (:image-digest w) (:digest m))
+           [:button {:test-id :wiz-pin-digest :label "Pin digest"
+                     :on-click #(swap! wizard assoc
+                                       :image (iref/with-digest ref
+                                                (or (:image-digest w) (:digest m))))}]
+           [:button {:test-id :wiz-resolve-digest :label "Resolve digest"
+                     :on-click #(when-let [mm (vm/resolve-manifest ref)]
+                                  (swap! wizard assoc :image-digest (:digest mm)
+                                         :image-resolved mm))}])]])
+     (case (:pull-state w)
+       :not-pulled [:row {:gap 8}
+                    [:button {:test-id :wiz-pull-now :label "Pull now" :variant :primary
+                              :on-click #(do (swap! wizard assoc :pull-state :pulling
+                                                    :pull-progress 0.0 :pull-error nil)
+                                             (vm/pull-image! ref
+                                                             {:on-progress (fn [p phase]
+                                                                             (swap! wizard assoc
+                                                                                    :pull-progress p
+                                                                                    :pull-phase phase))
+                                                              :on-done (fn [_] (swap! wizard assoc :pull-state :pulled :pull-progress 1.0))
+                                                              :on-error (fn [e] (swap! wizard assoc :pull-state :error :pull-error e))}))}]]
+       :pulling    [:column {:gap 4}
+                    [:progress {:value (:pull-progress w)}]
+                    [:row {:gap 8 :align :center}
+                     [:status-spinner {:label (or (:pull-phase w) "pulling…")}]
+                     [:button {:test-id :wiz-pull-cancel :label "Cancel pull"
+                               :on-click #(swap! wizard assoc :pull-state :not-pulled)}]]]
+       :pulled     [:status-tag {:label "Pulled" :status :success}]
+       :error      [:column {:gap 4}
+                    [:alert {:title "Pull failed" :tone :danger
+                             :description (or (:pull-error w) "unknown error")}]
+                    [:button {:test-id :wiz-pull-retry :label "Retry pull"
+                              :on-click #(swap! wizard assoc :pull-state :not-pulled)}]])
+     [:row {:gap 8}
+      [:button {:test-id :wiz-manifest-toggle :label "Inspect manifest"
+                :on-click #(swap! wizard update :manifest-open? not)}]
+      [:button {:test-id :wiz-image-clear :label "Clear"
+                :on-click #(swap! wizard assoc :image "" :image-digest nil
+                                   :image-resolved nil :pull-state :not-pulled)}]]
+     (when (:manifest-open? w)
+       [:code-block {:code (pr-str (or m {:ref ref}))}])]))
+
+(defn- advanced-pull-options []
+  (let [w @wizard]
+    [:accordion {:title "Advanced pull options" :open false}
+     [:row {:gap 8 :align :center}
+      [:text {:text "Platform"}]
+      [:select {:test-id :wiz-pull-platform
+                :items ["auto" "linux/amd64" "linux/arm64" "windows/amd64"]
+                :index ({:auto 0 :linux-amd64 1 :linux-arm64 2 :windows-amd64 3} (:pull-platform w))
+                :on-change #(swap! wizard assoc :pull-platform
+                                   ([:auto :linux-amd64 :linux-arm64 :windows-amd64] %))}]]
+     [:row {:gap 8 :align :center}
+      [:text {:text "Pull policy"}]
+      [:select {:test-id :wiz-pull-policy
+                :items ["if-not-present" "always" "never"]
+                :index ({:if-not-present 0 :always 1 :never 2} (:pull-policy w))
+                :on-change #(swap! wizard assoc :pull-policy
+                                   ([:if-not-present :always :never] %))}]]
+     [:switch {:test-id :wiz-pull-verify :label "Verify signature (cosign)"
+               :checked (:pull-verify-signature? w)
+               :on-change #(swap! wizard assoc :pull-verify-signature? %)}]
+     [:switch {:test-id :wiz-pull-prepull :label "Pre-pull during wizard"
+               :checked (:pull-prepull? w)
+               :on-change #(swap! wizard assoc :pull-prepull? %)}]]))
+
+(defn- image-step []
+  (let [w @wizard]
+    [:column {:gap 12}
+     [:row {:gap 8 :align :center}
+      [:text {:text "Source"}]
+      [:segmented {:id "wiz-image-source" :test-id :wiz-image-source
+                   :items ["Catalog" "Registry" "Local" "Manual"]
+                   :index ({:catalog 0 :registry 1 :local 2 :manual 3} (:image-source w))
+                   :on-change #(swap! wizard assoc :image-source
+                                      ([:catalog :registry :local :manual] %))}]]
+     (case (:image-source w)
+       :catalog  (catalog-section)
+       :registry (registry-section)
+       :local    (local-section)
+       :manual   (manual-section))
+     (when (seq (:image w))
+       (image-preview))
+     (advanced-pull-options)]))
 
 (defn create-vm []
   [:column {:pad 16 :gap 12 :max-width 720}
@@ -155,50 +490,76 @@
    [stepper]
    (case (:step @wizard)
      0 [:column {:gap 8}
-        [:input {:id "wiz-name" :label "Name" :value (:name @wizard)
+        [:input {:id "wiz-name" :test-id :wiz-name :label "Name" :ref #(reset! wiz-name-ref %) :value (:name @wizard)
                  :on-change #(swap! wizard assoc :name %)}]
-        [:alert {:title "Name is required" :description "Pick something memorable." :tone :warning}]]
-     1 [:column {:gap 8}
-        [:heading {:text "Guest OS" :level 4}]
-        [:radio-cards {:id "wiz-os"
-                       :choices [{:title "Linux" :icon :terminal}
-                                 {:title "Windows" :icon :grid-3x3}]
-                       :index ({:linux 0 :windows 1} (:os @wizard))
-                       :on-change #(swap! wizard assoc :os ([:linux :windows] %))}]]
+        (when (str/blank? (:name @wizard))
+          [:alert {:title "Name is required"
+                   :description "Pick something memorable."
+                   :tone :warning}])]
+     1 (image-step)
      2 [:column {:gap 8}
+        [:heading {:text "Profile" :level 4}]
+        [:radio-cards {:id "wiz-profile"
+                       :choices (mapv (fn [[k p]] {:title (:name p)
+                                                   :description (:desc p)})
+                                      cards/profiles)
+                       :index (or ((zipmap (vec (keys cards/profiles)) (range))
+                                  (:profile @wizard)) 0)
+                       :on-change #(swap! wizard assoc
+                                          :profile (nth (vec (keys cards/profiles)) %))}]]
+     3 [:column {:gap 8}
         [:number {:id "wiz-mem" :label "Memory (MiB)" :value (:mem-mib @wizard)
                   :min 512 :max 65536 :step 512
                   :on-change #(swap! wizard assoc :mem-mib %)}]
         [:number {:id "wiz-cpus" :label "CPUs" :value (:cpus @wizard)
                   :min 1 :max 16 :step 1
                   :on-change #(swap! wizard assoc :cpus %)}]]
-     3 [:column {:gap 8}
-        [:select {:id "wiz-image" :label "Image"
-                  :items (wizard-image-list)
-                  :index (or ((zipmap (wizard-image-list) (range)) (:image @wizard)) 0)
-                  :on-change #(swap! wizard assoc :image (nth (wizard-image-list) %))}]
-        [:progress {:value 0.6}]]
      4 [:column {:gap 8}
-        [:switch {:label "Virtualize storage"
+        [:switch {:label "Custom disk size / format"
+                  :checked (:storage? @wizard)
                   :on-change #(swap! wizard assoc :storage? %)}]
-        [:text {:text "qcow2, 8 GiB default"}]]
+        [:text {:text (if (:storage? @wizard)
+                        "qcow2, 2048 MiB"
+                        "Default disk image; created on first boot.")}]]
      5 [:column {:gap 8}
         [:switch {:label "Share with host"
+                  :checked (:share? @wizard)
                   :on-change #(swap! wizard assoc :share? %)}]
-        [:checkbox {:label "Read-only"}]]
+        [:checkbox {:label "Read-only"
+                    :checked (:share-readonly? @wizard)
+                    :on-change #(swap! wizard assoc :share-readonly? %)}]]
      6 [:column {:gap 8}
         [:inspector {:id "wiz-review"}
-         [:text {:text (str "name " (:name @wizard) " os " (name (:os @wizard))
-                            " mem " (:mem-mib @wizard) " cpus " (:cpus @wizard)
-                            " image " (:image @wizard))}]]
-        [:confirm-button {:label "Create" :variant :primary :icon :check}]])
+         [:prop-text {:label "Name"    :value (:name @wizard)}]
+         [:prop-text {:label "Image"   :value (:image @wizard)}]
+         [:prop-text {:label "OS"      :value (name (os-from-image (:image @wizard)))}]
+         [:prop-text {:label "Profile" :value (name (:profile @wizard))}]
+         [:prop-text {:label "Memory"  :value (str (:mem-mib @wizard) " MiB")}]
+         [:prop-text {:label "vCPUs"   :value (str (:cpus @wizard) " cores")}]
+         [:prop-text {:label "Storage" :value (if (:storage? @wizard)
+                                           "qcow2, 2048 MiB"
+                                           "default")}]
+         [:prop-text {:label "Shares"  :value (str (count (:shares @wizard)))}]]
+        (when (:create-error @wizard)
+          [:alert {:title "Could not create VM"
+                   :description (:create-error @wizard)
+                   :tone :danger}])])
    [:row {:gap 8 :justify :end}
-    [:button {:label "Back" :variant :ghost :disabled (= 0 (:step @wizard))
-              :on-click #(swap! wizard update :step dec)}]
-    [:button {:label "Next" :variant :primary
-              :disabled (= 6 (:step @wizard))
-              :on-click #(swap! wizard update :step inc)}]
-    [:button {:label "Cancel" :variant :ghost :on-click #(go! :fleet-home)}]]])
+    [:button {:test-id :wiz-back :ref #(reset! wiz-back-ref %) :label "Back" :variant :ghost
+              :disabled (or (= 0 (:step @wizard)) (:creating? @wizard))
+               :on-click wizard-back!}]
+    (when (< (:step @wizard) 6)
+      [:button {:test-id :wiz-next :ref #(reset! wiz-next-ref %) :label "Next" :variant :primary
+                :disabled (or (not (step-valid? (:step @wizard))) (:creating? @wizard))
+                :on-click wizard-next!}])
+    [:confirm-button {:test-id :wizard-create :ref #(reset! wizard-create-ref %)
+                      :label (if (:creating? @wizard) "Creating…" "Create Virtual Machine")
+                      :variant :primary
+                      :icon (when-not (:creating? @wizard) :check)
+                      :disabled (not= 6 (:step @wizard))
+                      :on-click create-from-wizard!}]
+    [:button {:test-id :wiz-cancel :ref #(reset! wiz-cancel-ref %) :label "Cancel" :variant :ghost :disabled (:creating? @wizard)
+              :on-click wizard-cancel!}]]])
 
 ;; ---- 03 display tab -------------------------------------------------------
 
@@ -220,22 +581,42 @@
                               :custom)}]]
      (case (:state v)
        :running [:box {:width 960 :height 540} [:canvas-controls {:id "scanout"}
-                 (if (gl/available?)
-                   (do (swap! test-state assoc :renderer :gl) [:image {:tex (gl/ensure-tex 1920 1080)
-                            :width {:kind 1 :value 1920}
-                            :height {:kind 1 :value 1080}}])
-                   (if-let [f (vm/frame)]
-                     [:text {:text (str "[guest frame "
-                                        (if (map? f) (str (:width f) "x" (:height f)) "live") "]")}]
-                     [:text {:text "[stub framebuffer 1920x1080]"}]))]]
+                 (cond
+                   (gl/available?)
+                   (do (swap! test-state assoc :renderer :gl)
+                       [:image {:tex (gl/ensure-tex 1920 1080)
+                                :width {:kind 1 :value 1920}
+                                :height {:kind 1 :value 1080}}])
+                   (some? (vm/frame (:id v)))
+                   [:text {:text (str "[guest frame "
+                                      (let [f (vm/frame (:id v))]
+                                        (if (map? f)
+                                          (str (:width f) "x" (:height f))
+                                          "live"))
+                                      "]")}]
+                   :else
+                   [:text {:text "[waiting for first scanout…"}])]]
        :booting [:column {:gap 8 :align :center}
                  [:spinner {:size 32}]
                  [:text {:text "booting..."}]
                  [:button {:label "Cancel" :variant :ghost :on-click #(go! :fleet-home)}]]
-       :error [:column {:gap 8}
-               [:alert {:title "Display error" :description "drm modeset failed." :tone :danger
-                        :dismissible false}]
-               [:button {:label "Retry" :icon :refresh-cw :variant :outline :on-click #(swap! nav assoc :screen :display)}]]
+       :queued [:column {:gap 8 :align :center}
+                [:spinner {:size 32}]
+                [:text {:text "queued…"}]]
+       :paused [:column {:gap 8 :align :center}
+                [:status-tag {:label "Paused" :status :warning}]
+                [:button {:label "Resume" :variant :primary
+                          :on-click #(vm/resume-vm (:id v))}]
+                [:button {:label "Stop" :variant :ghost
+                          :on-click #(vm/stop-vm (:id v))}]]
+       :failed [:column {:gap 8}
+                [:alert {:title "Boot failed"
+                         :description (or (:error v) "See logs.")
+                         :tone :danger}]
+                [:button {:label "Retry" :variant :primary :icon :refresh-cw
+                          :on-click #(vm/start-vm (:id v))}]
+                [:button {:label "View logs" :variant :ghost
+                          :on-click #(swap! nav assoc :screen :logs)}]]
        [:empty-state {:title "VM stopped" :icon :monitor
                       :description "Start the VM to see its display." :action "Start"}])
      [:row {:gap 8}
@@ -291,14 +672,14 @@
                 :columns [{:title "Name" :width 240} {:title "Taken" :width 220}
                           {:title "Size MiB" :width 120} {:title "" :width 80}]}
         (doall (mapcat (fn [s]
-                 [[:table-row false]
-                  [:table-cell-text {:text (:name s)}]
-                  [:table-cell-text {:text (:ts s)}]
-                  [:table-cell-text {:text (str (:size-mib s))}]
-                  [:confirm-popover {:id (str "del-" (:id s)) :title "Delete snapshot?"
-                                     :confirm-label "Delete" :danger true
-                                     :on-click #(vm/delete-snapshot! (:selected-vm @nav) (:name s))}]])
-                snaps))]
+                         [[:table-row false]
+                          [:table-cell-text {:text (:name s)}]
+                          [:table-cell-text {:text (:ts s)}]
+                          [:table-cell-text {:text (str (:size-mib s))}]
+                          [:confirm-popover {:id (str "del-" (:id s)) :title "Delete snapshot?"
+                                             :confirm-label "Delete" :danger true
+                                             :on-click #(vm/delete-snapshot! (:selected-vm @nav) (:name s))}]])
+                       snaps))]
        [:empty-state {:title "No snapshots" :icon :camera
                       :description "Take one before the next upgrade." :action "Take"}])]))
 
@@ -434,23 +815,23 @@
     [:column {:width :fill :height :fill}
      (app-shell
       (case s
-        :fleet-home [fleet-home]
-        :create-vm [create-vm]
-        :vm-toolbar [vm-toolbar]
-        :display [display-tab]
-        :console [console-tab]
-        :inspector [inspector-tab]
-        :snapshots [snapshots-tab]
-        :devices [devices-tab]
-        :logs [logs-tab]
-        :settings [settings]
-        :feedback-patterns [feedback-patterns]
-        :sandboxes-tab [stubs/sandboxes-tab]
-        :sandbox-run-dialog [stubs/sandbox-run-dialog]
-        :flake-builder [stubs/flake-builder]
-        :agent-access-settings [stubs/agent-access-settings]
-        :agent-access-tab [stubs/agent-access-tab]
-        :cedar-policy-manager [stubs/cedar-policy-manager]
-        :cedar-policy-editor [stubs/cedar-policy-editor]
-        [fleet-home]))
-     (when (:palette-open? @nav) [command-palette])]))
+        :fleet-home (fleet-home)
+        :create-vm (create-vm)
+        :vm-toolbar (vm-toolbar)
+        :display (display-tab)
+        :console (console-tab)
+        :inspector (inspector-tab)
+        :snapshots (snapshots-tab)
+        :devices (devices-tab)
+        :logs (logs-tab)
+        :settings (settings)
+        :feedback-patterns (feedback-patterns)
+        :sandboxes-tab (stubs/sandboxes-tab)
+        :sandbox-run-dialog (stubs/sandbox-run-dialog)
+        :flake-builder (stubs/flake-builder)
+        :agent-access-settings (stubs/agent-access-settings)
+        :agent-access-tab (stubs/agent-access-tab)
+        :cedar-policy-manager (stubs/cedar-policy-manager)
+        :cedar-policy-editor (stubs/cedar-policy-editor)
+        (fleet-home)))
+     (when (:palette-open? @nav) (command-palette))]))

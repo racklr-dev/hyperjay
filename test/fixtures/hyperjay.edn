@@ -1,0 +1,34 @@
+{:cases
+ [{:name "wizard-step-0-name-required-alert-conditional"
+   :surface :headless :view :hyperjay/create-vm
+   :steps [{:expect :visible :target {:text "Name is required"}}
+           {:do :fill :target {:test-id :wiz-name} :text "asdf"}
+           {:expect :hidden :target {:text "Name is required"}}]}
+  {:name "wizard-step-0-next-disabled-blank-name"
+   :surface :headless :view :hyperjay/create-vm
+   :steps [{:expect :state :path [:step] :value 0}
+           {:do :click :target {:test-id :wiz-next}}
+           {:expect :state :path [:step] :value 0}]}
+  {:name "wizard-cancel-resets-draft"
+   :surface :headless :view :hyperjay/create-vm
+   :steps [{:do :fill :target {:test-id :wiz-name} :text "asdf"}
+           {:do :click :target {:test-id :wiz-cancel}}
+           {:expect :state :path [:screen] :value :fleet-home}
+           {:expect :state :path [:name] :value ""}]}
+  {:name "wizard-create-click-routes-to-display"
+   :surface :headless :view :hyperjay/create-vm
+   :steps [{:do :fill :target {:test-id :wiz-name} :text "asdf"}
+           {:do :click :target {:test-id :wizard-create}}
+           {:wait :wait-until-state :path [:screen] :value :display :timeout-ms 2000}
+           {:expect :state :path [:screen] :value :display}]}
+  {:name "wizard-review-next-hidden-on-final-step"
+   :surface :headless :view :hyperjay/create-vm
+   :steps [{:do :fill :target {:test-id :wiz-name} :text "x"}
+           {:do :click :target {:test-id :wiz-next}}
+           {:do :click :target {:test-id :wiz-next}}
+           {:do :click :target {:test-id :wiz-next}}
+           {:do :click :target {:test-id :wiz-next}}
+           {:do :click :target {:test-id :wiz-next}}
+           {:do :click :target {:test-id :wiz-next}}
+           {:expect :hidden :target {:test-id :wiz-next}}
+           {:expect :visible :target {:test-id :wizard-create}}]}]}

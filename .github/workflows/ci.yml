@@ -1,0 +1,64 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            shell: bash
+          - os: macos-latest
+            shell: bash
+          - os: windows-latest
+            shell: msys2 {0}
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clone sibling source roots (relative :paths)
+        shell: bash
+        run: |
+          for repo in racklr-dev/jolt-microvm racklr-dev/jolt-libkrun racklr-dev/jolt-oci racklr-dev/jolt-tapmasq racklr-dev/jolt-exec racklr-dev/jolt-pty racklr-dev/jolt-sandbox racklr-dev/jolt-cedar racklr-dev/jolt-framebuffer racklr-dev/tbd jolt-lang/glimmer-cui; do
+            git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/$repo.git" "../${repo#*/}"
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Set up MSYS2 (windows)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          path-type: inherit
+          install: curl tar unzip
+      - name: Install jolt (unix)
+        if: runner.os != 'Windows'
+        run: curl -sL https://raw.githubusercontent.com/jolt-lang/jolt/main/install | bash -s -- --version 0.8.34
+      - name: Install jolt (windows)
+        if: runner.os == 'Windows'
+        run: |
+          ws_msys="$(cygpath -u "$GITHUB_WORKSPACE")"
+          cd "$ws_msys"
+          curl -sL -o jolt.zip https://github.com/jolt-lang/jolt/releases/download/v0.8.34/jolt-v0.8.34-x86_64-windows.zip
+          unzip -q jolt.zip
+          echo "$(cygpath -w "$ws_msys/jolt-v0.8.34-x86_64-windows")" >> "$GITHUB_PATH"
+      - name: Build jolt-cedar native (wire_frames needs libcedar_policy)
+        shell: bash
+        run: |
+          cargo build --release --manifest-path ../jolt-cedar/native/Cargo.toml
+          lib=$(ls ../jolt-cedar/native/target/release/ | grep -E 'libcedar_policy\.(so|dylib)$|^cedar_policy\.dll$' | head -1)
+          echo "JOLT_CEDAR_LIB=$PWD/../jolt-cedar/native/target/release/$lib" >> "$GITHUB_ENV"
+      - name: Test (unix)
+        if: runner.os != 'Windows'
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          jolt test
+      - name: Test (windows)
+        if: runner.os == 'Windows'
+        run: |
+          ws_msys="$(cygpath -u "$GITHUB_WORKSPACE")"
+          "$ws_msys/jolt-v0.8.34-x86_64-windows/jolt.exe" test

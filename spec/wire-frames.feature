@@ -27,7 +27,8 @@ Feature: Wire-frame CUI app (the parallel-VM surface)
   @covered-by-writ jolt.hyperjay.wire-frames-spec
   Scenario: create-vm wizard validates the name
     Given the wire-frame app is on the create-vm screen
-    When I render the create-vm screen
+    When I set the wizard name to ""
+    And I render the create-vm screen
     Then the rendered screen contains "Create VM"
     And the rendered screen contains "Name is required"
 

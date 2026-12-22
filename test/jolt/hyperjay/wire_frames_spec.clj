@@ -7,6 +7,37 @@
 
 (spec hyperjay.wire-frames.pure {:require :tested})
 
+(ann start [(Map Keyword Any) String -> (Map Keyword Any)])
+(ann stop [(Map Keyword Any) String -> (Map Keyword Any)])
+(ann delete [(Map Keyword Any) String -> (Map Keyword Any)])
+(ann tail [(Map Keyword Any) Nat -> (Vec Any)])
+(ann snapshots-for [(Map Keyword Any) String -> (Vec Any)])
+(ann devices-for [(Map Keyword Any) String -> (Vec Any)])
+(ann run-sandbox [(Map Keyword Any) Any -> (Map Keyword Any)])
+(ann cancel-sandbox [(Map Keyword Any) String -> (Map Keyword Any)])
+(ann rerun-sandbox [(Map Keyword Any) String -> (Map Keyword Any)])
+(ann create-vm [(Map Keyword Any) String String -> (Map Keyword Any)])
+(ann build-flake [(Map Keyword Any) -> (Map Keyword Any)])
+(ann add-output [(Map Keyword Any) -> (Map Keyword Any)])
+(ann create-token [(Map Keyword Any) Any -> (Map Keyword Any)])
+(ann mint-vm-token [(Map Keyword Any) Any -> (Map Keyword Any)])
+(ann save-policy [(Map Keyword Any) Any -> (Map Keyword Any)])
+(ann duplicate-policy [(Map Keyword Any) Any -> (Map Keyword Any)])
+(ann revoke-token [(Map Keyword Any) String -> (Map Keyword Any)])
+(ann device-toggle [(Map Keyword Any) String -> (Map Keyword Any)])
+(ann send-key [(Map Keyword Any) String String -> (Map Keyword Any)])
+(ann set-validation-mode [(Map Keyword Any) Any -> (Map Keyword Any)])
+(ann set-principal-kind [(Map Keyword Any) Any -> (Map Keyword Any)])
+(ann oci-ref? [String -> Any])
+(ann set-manual-ref [(Map Keyword Any) String -> (Map Keyword Any)])
+(ann select-local-image [(Map Keyword Any) String -> (Map Keyword Any)])
+(ann pin-digest [(Map Keyword Any) String -> (Map Keyword Any)])
+(ann valid-step? [(Map Keyword Any) -> Any])
+(ann image-blocking-error [(Map Keyword Any) -> Any])
+(ann boot-advance [(Map Keyword Any) String -> (Map Keyword Any)])
+(ann boot-fail [(Map Keyword Any) String -> (Map Keyword Any)])
+(ann cancel-boot [(Map Keyword Any) String -> (Map Keyword Any)])
+
 
 (law start-preserves-the-fleet
   (forall [st (Map Keyword Any), id String]

@@ -3,7 +3,8 @@
   wire-frames screens can render without a real guest. Every side effect routes
   through a pure formalism in hyperjay.wire-frames.pure over a single state-map
   atom, so the action layer is isolated and writ-covered."
-  (:require [hyperjay.wire-frames.pure :as pure]))
+  (:require [hyperjay.wire-frames.pure :as pure]
+            [hyperjay.wire-frames.image-ref :as iref]))
 
 (def vm-id "stub-vm-01")
 
@@ -24,6 +25,10 @@
                    {:id "dev-2" :vm-id vm-id :kind :net  :detail "virtio-nic"}
                    {:id "dev-3" :vm-id vm-id :kind :gpu  :detail "virtio-gpu"}]
          :sandboxes [] :builds [] :tokens [] :policies [] :console ""}))
+
+(def default-state @state)
+
+(defn reset-fixture! [] (reset! state default-state))
 
 (defn list-vms [] (:vms @state))
 (defn get-vm [id] (first (filter #(= id (:id %)) (list-vms))))
@@ -60,3 +65,47 @@
 (defn set-principal-kind! [k] (swap! state pure/set-principal-kind k) k)
 (defn choose-path! [] "/home/jm/flake.nix")
 (defn copy-to-clipboard! [s] (println "clipboard:" s) s)
+
+;; ---- image picker data (§5.1 of the remediation spec) -------------------
+(def catalog
+  [{:ref "alpine:3.20" :name "Alpine" :desc "Minimal musl base"
+    :official? true :os :linux :arch ["amd64" "arm64"] :size "3.2 MB"
+    :tags ["3.20" "3.19" "latest"]}
+   {:ref "debian:bookworm-slim" :name "Debian" :desc "Stable glibc base"
+    :official? true :os :linux :arch ["amd64" "arm64"] :size "74 MB"
+    :tags ["bookworm-slim" "bookworm" "latest"]}
+   {:ref "ubuntu:24.04" :name "Ubuntu" :desc "LTS desktop/server"
+    :official? true :os :linux :arch ["amd64" "arm64"] :size "78 MB"
+    :tags ["24.04" "24.10" "latest"]}
+   {:ref "ghcr.io/owner/app:v1" :name "Owner App" :desc "Custom app image"
+    :official? false :os :linux :arch ["amd64"] :size "120 MB"
+    :tags ["v1" "v2" "latest"]}])
+
+(defn catalog-images [] catalog)
+
+(defn search-images [q]
+  (let [q (clojure.string/lower-case (str q))]
+    (filterv #(or (clojure.string/includes? (clojure.string/lower-case (:ref %)) q)
+                  (clojure.string/includes? (clojure.string/lower-case (:name %)) q)
+                  (clojure.string/includes? (clojure.string/lower-case (:desc %)) q))
+             catalog)))
+
+(defn local-images []
+  [{:ref "alpine:3.20" :size "3.2 MB" :used-by 1
+    :created-at "2026-12-20T09:00:00Z" :cached? true}])
+
+(defn resolve-manifest [ref]
+  (let [{:keys [digest]} (iref/split-ref ref)]
+    {:ref ref
+     :digest (or digest (str "sha256:" (apply str (take 64 (cycle "0123456789abcdef")))))
+     :os :linux :arch "amd64" :size "3.2 MB" :entrypoint "/sbin/init"
+     :mutable? (nil? digest)}))
+
+(defn pull-image! [ref {:keys [on-progress on-done on-error]}]
+  (try
+    (when on-progress (on-progress 0.2 "resolving"))
+    (when on-progress (on-progress 0.6 "pulling layers"))
+    (when on-progress (on-progress 1.0 "done"))
+    (when on-done (on-done {:ref ref}))
+    true
+    (catch Exception e (when on-error (on-error (ex-message e))) false)))

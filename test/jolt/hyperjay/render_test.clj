@@ -25,10 +25,12 @@
   (app/go! :fleet-home)
   (assert (= :fleet-home (:screen @app/nav)) "go! did not return")
   ;; device toggle flips the device enabled? flag
-  (let [d (first (vm/list-devices))]
+  (let [d (first (vm/list-devices vm/vm-id))]
     (when d
-      (vm/device-toggle! (:id d))
-      (assert (not (:enabled? (first (vm/list-devices)))) "device-toggle! did not flip")))
+      (let [before (:enabled? d)]
+        (vm/device-toggle! (:id d))
+        (assert (not= before (:enabled? (first (vm/list-devices vm/vm-id))))
+                "device-toggle! did not flip"))))
   ;; settings kitty-blit toggles
   (let [b (:kitty-blit? @app/settings-state)]
     (swap! app/settings-state update :kitty-blit? not)
@@ -36,4 +38,4 @@
     (swap! app/settings-state update :kitty-blit? not))
   (println :all-screens-render :handlers-ok))
 
-(when *command-line-args* (apply -main *command-line-args*))
+(-main)

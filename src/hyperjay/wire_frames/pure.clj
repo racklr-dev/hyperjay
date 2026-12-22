@@ -38,44 +38,114 @@
 
 (defn run-sandbox [st draft]
   (if (map? draft)
-    (update st :sandboxes (fn [xs] (conj (vec xs) (assoc draft :id (str "sb-" (count xs)) :phase :running))))
+    (if (vector? (:sandboxes st))
+      (update st :sandboxes (fn [xs] (conj xs (assoc draft :id (str "sb-" (count xs)) :phase :running))))
+      st)
     st))
 
 (defn cancel-sandbox [st id]
-  (update st :sandboxes (fn [xs] (vec (remove #(= id (:id %)) (vec xs))))))
+  (if (vector? (:sandboxes st))
+    (update st :sandboxes (fn [xs] (vec (remove #(= id (:id %)) xs))))
+    st))
 
 (defn rerun-sandbox [st id]
-  (update st :sandboxes (fn [xs]
-    (let [v (vec xs) s (first (filter #(= id (:id %)) v))]
-      (if s (conj v (assoc s :id (str "sb-" (count v)) :phase :running)) v)))))
+  (if (vector? (:sandboxes st))
+    (update st :sandboxes (fn [xs]
+                            (let [s (first (filter #(= id (:id %)) xs))]
+                              (if s (conj xs (assoc s :id (str "sb-" (count xs)) :phase :running)) xs))))
+    st))
 
 (defn create-vm [st name image]
-  (update st :vms (fn [xs] (conj (vec xs) {:id (str "stub-vm-" (inc (count xs))) :name name :state :stopped :image image}))))
+  (if (vector? (:vms st))
+    (update st :vms (fn [xs] (conj xs {:id (str "stub-vm-" (inc (count xs))) :name name :state :booting :image image})))
+    st))
 
 (defn build-flake [st]
   (assoc st :building? true :log "build started"))
 
 (defn add-output [st]
-  (-> st (update :outputs (fn [xs] (conj (vec xs) (:output-draft st)))) (assoc :output-draft "")))
+  (if (vector? (:outputs st))
+    (-> st (update :outputs (fn [xs] (conj xs (:output-draft st)))) (assoc :output-draft ""))
+    st))
 
 (defn create-token [st draft]
-  (if (map? draft) (update st :tokens (fn [xs] (conj (vec xs) draft))) st))
+  (if (map? draft)
+    (if (vector? (:tokens st))
+      (update st :tokens (fn [xs] (conj xs draft)))
+      st)
+    st))
 
 (defn mint-vm-token [st now] (assoc st :minted (str "hjay-vm-" now)))
 
 (defn save-policy [st draft]
-  (if (map? draft) (update st :policies (fn [xs] (conj (vec xs) (assoc draft :id (str "pol-" (count xs)) :validation :valid)))) st))
+  (if (map? draft)
+    (if (vector? (:policies st))
+      (update st :policies (fn [xs] (conj xs (assoc draft :id (str "pol-" (count xs)) :validation :valid))))
+      st)
+    st))
 
 (defn duplicate-policy [st draft]
   (if (map? draft) (save-policy st (assoc draft :name (str (:name draft) "-copy"))) st))
 
 (defn revoke-token [st name]
-  (update st :tokens (fn [xs] (vec (remove #(= name (:name %)) (vec xs))))))
+  (if (vector? (:tokens st))
+    (update st :tokens (fn [xs] (vec (remove #(= name (:name %)) xs))))
+    st))
 
 (defn device-toggle [st id]
-  (update st :devices (fn [xs] (mapv (fn [d] (if (= id (:id d)) (update d :enabled? not) d)) (vec xs)))))
+  (if (vector? (:devices st))
+    (update st :devices (fn [xs] (mapv (fn [d] (if (= id (:id d)) (update d :enabled? not) d)) xs)))
+    st))
 
 (defn send-key [st id k]
-  (update st :console (fn [c] (str c " " k)))) 
+  (update st :console (fn [c] (str c " " k))))
+
 (defn set-validation-mode [st mode] (assoc st :validation-mode mode))
-(defn set-principal-kind [st kind] (assoc st :draft (assoc (:draft st) :principal-kind kind)))
+
+;; ---- 01.A create-vm image picker ----
+(defn oci-ref? [s]
+  (boolean (re-matches #"^[A-Za-z0-9./_:@-]+$" (str s))))
+
+(defn set-manual-ref [st r]
+  (assoc st :manual-ref r :manual-ref-valid? (oci-ref? r) :manual-ref-error (when-not (oci-ref? r) "invalid OCI reference")))
+
+(defn select-local-image [st ref]
+  (assoc st :image ref :pull-policy :never :pull-state :pulled :image-preview :selected))
+
+(defn pin-digest [st digest]
+  (assoc st :image (str (:image st) "@sha256:" digest)))
+
+(defn valid-step? [st]
+  (and (:image st)
+       (or (nil? (:manual-ref st)) (and (:manual-ref-valid? st) (:manual-resolved st)))
+       (not= :pulling (:pull-state st))))
+
+(defn image-blocking-error [st]
+  (cond
+    (not (:image st)) "No image selected"
+    (and (:manual-ref st) (not (:manual-ref-valid? st))) "Manual reference is invalid"
+    (= :never (:pull-policy st)) (when-not (= :pulled (:pull-state st)) "Pull policy is Never and image is not local")
+    :else nil))
+
+;; ---- 01.B create -> booting -> running ----
+(def boot-stages [:provisioning :spawning :guest-boot :xorg :scanout])
+
+(defn- next-stage [s]
+  (when-let [i (first (keep-indexed (fn [i x] (when (= x s) i)) boot-stages))]
+    (when (< (inc i) (count boot-stages)) (nth boot-stages (inc i)))))
+
+(defn- map-vms [st f]
+  (if (vector? (:vms st))
+    (update st :vms (fn [vs] (mapv f vs)))
+    st))
+
+(defn boot-advance [st id] (map-vms st (fn [v] (if (= id (:id v)) (let [n (next-stage (:boot-stage v))] (if n (assoc v :boot-stage n) (assoc v :state :running :boot-stage nil))) v))))
+
+(defn boot-fail [st id] (map-vms st (fn [v] (if (= id (:id v)) (assoc v :state :error) v))))
+
+(defn cancel-boot [st id] (map-vms st (fn [v] (if (= id (:id v)) (assoc v :state :stopped :boot-stage nil) v))))
+
+(defn set-principal-kind [st kind]
+  (if (map? (:draft st))
+    (assoc st :draft (assoc (:draft st) :principal-kind kind))
+    st))

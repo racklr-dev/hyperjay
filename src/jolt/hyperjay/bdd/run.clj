@@ -1,11 +1,9 @@
-;; jolt.hyperjay.bdd.run — the hyperjay BDD entry point. A thin -main over the
-;; reusable tbd engine: it hands hyperjay's step definitions + the
-;; spec/ dir to tbd/run!. Run: jolt run -m jolt.hyperjay.bdd.run spec
-;; (or `make spec`).
 (ns jolt.hyperjay.bdd.run
   (:require [tbd :as g]
-            [jolt.hyperjay.bdd.steps :as steps]))
+            [jolt.hyperjay.bdd.wire-frames-steps :as wf-steps]
+            [jolt.hyperjay.bdd.domain-steps :as domain-steps]
+            [jolt.hyperjay.bdd.create-vm-steps :as cvm]))
 
 (defn -main [& [dir]]
-  (g/run! steps/defs (or dir "spec"))
+  (g/run! (vec (concat cvm/defs wf-steps/defs domain-steps/defs)) (or dir "spec"))
   nil)
