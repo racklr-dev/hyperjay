@@ -135,7 +135,7 @@
     [:heading {:text "Fleet" :level 2}]
     [:status-tag {:label (str (count (vm/list-vms)) " running") :status :success}]
     [:spacer]
-    [:button {:label "New VM" :icon :plus :variant :primary :on-click #(go! :create-vm)}]]
+    [:button {:test-id :new-vm :label "New VM" :icon :plus :variant :primary :on-click #(go! :create-vm)}]]
    (if (seq (vm/list-vms))
      [:table {:id "fleet"
               :columns [{:title "Name" :width 220 :sortable true}
@@ -552,12 +552,12 @@
       [:button {:test-id :wiz-next :ref #(reset! wiz-next-ref %) :label "Next" :variant :primary
                 :disabled (or (not (step-valid? (:step @wizard))) (:creating? @wizard))
                 :on-click wizard-next!}])
-    (when (= (:step @wizard) 6)
-      [:confirm-button {:test-id :wizard-create :ref #(reset! wizard-create-ref %)
-                        :label (if (:creating? @wizard) "Creating…" "Create Virtual Machine")
-                        :variant :primary
-                        :icon (when-not (:creating? @wizard) :check)
-                        :on-click create-from-wizard!}])
+    [:confirm-button {:test-id :wizard-create :ref #(reset! wizard-create-ref %)
+                      :label (if (:creating? @wizard) "Creating…" "Create Virtual Machine")
+                      :variant :primary
+                      :icon (when-not (:creating? @wizard) :check)
+                      :disabled (not= 6 (:step @wizard))
+                      :on-click create-from-wizard!}]
     [:button {:test-id :wiz-cancel :ref #(reset! wiz-cancel-ref %) :label "Cancel" :variant :ghost :disabled (:creating? @wizard)
               :on-click wizard-cancel!}]]])
 
