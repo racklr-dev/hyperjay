@@ -1,0 +1,42 @@
+;; hyperjay wire-frame functional matrix, run by ../jolt-ui-test on the
+;; :headless surface (semantic tree, no display). Aligns with
+;; spec/wire-frames/*.md. Register views first: cli --register
+;; hyperjay.wire-frames.uittest.
+{:cases
+ [{:name "fleet-home-controls" :surface :headless :view :hyperjay/bench
+   :steps [{:expect :visible :target {:test-id :new-vm}}
+           {:expect :visible :target {:label "Home"}}
+           {:expect :visible :target {:label "Create VM"}}
+           {:expect :visible :target {:label "Display"}}
+           {:expect :visible :target {:label "Console"}}
+           {:expect :visible :target {:label "Inspector"}}
+           {:expect :visible :target {:label "Snapshots"}}
+           {:expect :visible :target {:label "Devices"}}
+           {:expect :visible :target {:label "Logs"}}
+           {:expect :visible :target {:label "Settings"}}
+           {:expect :visible :target {:label "Feedback"}}
+           {:expect :visible :target {:label "Cmd+K"}}]}
+  {:name "nav-transitions" :surface :headless :view :hyperjay/bench
+   :steps [{:do :click :target {:label "Create VM"}}
+           {:expect :visible :target {:test-id :wiz-next}}
+           {:do :click :target {:label "Home"}}
+           {:expect :visible :target {:test-id :new-vm}}
+           {:do :click :target {:label "Settings"}}
+           {:do :click :target {:label "Feedback"}}
+           {:do :click :target {:label "Home"}}]}
+  {:name "wizard-transitions" :surface :headless :view :hyperjay/bench
+   :steps [{:do :click :target {:test-id :new-vm}}
+           {:expect :visible :target {:test-id :wiz-next}}
+           {:expect :visible :target {:test-id :wiz-back}}
+           {:expect :visible :target {:test-id :wiz-cancel}}
+           {:do :click :target {:test-id :wiz-next}}
+           {:do :click :target {:test-id :wiz-back}}
+           {:do :click :target {:test-id :wiz-cancel}}
+           {:expect :visible :target {:test-id :new-vm}}]}
+  {:name "wizard-image-tools" :surface :headless :view :hyperjay/bench
+   :steps [{:do :click :target {:test-id :new-vm}}
+           {:do :click :target {:test-id :wiz-next}}
+           {:expect :visible :target {:test-id :wiz-pull-verify}}
+           {:expect :visible :target {:test-id :wiz-pull-prepull}}]}
+  {:name "command-palette" :surface :headless :view :hyperjay/bench
+   :steps [{:do :click :target {:label "Cmd+K"}}]}]}
