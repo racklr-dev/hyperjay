@@ -1,4 +1,4 @@
-(ns jolt.hyperjay.bdd.create-vm-steps
+(ns jolt.hyperjay.tbd.create-vm-steps
   "tbd step definitions for the Create VM wizard flow and image picker."
   (:require [tbd :as g]
             [hyperjay.wire-frames.app :as app]

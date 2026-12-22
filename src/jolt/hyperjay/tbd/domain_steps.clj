@@ -1,4 +1,4 @@
-(ns jolt.hyperjay.bdd.domain-steps
+(ns jolt.hyperjay.tbd.domain-steps
   "tbd step definitions for the domain features (fleet, ops, utm, workspace,
    discover). State-tier asserts where the stub/app supports them; pending!
    where the screen is not built yet, so make spec stays a green gate."
@@ -109,5 +109,5 @@
 ])
 
 (def defs
-  "Domain-tier step defs — combine in jolt.hyperjay.bdd.run."
+  "Domain-tier step defs — combine in jolt.hyperjay.tbd.run."
   domain-step-defs)

@@ -1,10 +1,10 @@
-;; jolt.hyperjay.bdd.steps — the Gherkin step definitions. Each entry is [regex fn];
+;; jolt.hyperjay.tbd.steps — the Gherkin step definitions. Each entry is [regex fn];
 ;; the fn's args are the regex capture groups (strings). Return truthy to pass,
 ;; throw {:pending true} via pending! to mark not-yet-implemented, or throw
 ;; otherwise to fail. Setup steps drive the loom's vm atom directly (fake
 ;; vms, no real VM boot — the real boot is covered by the e2e tests); UI
 ;; assertions that the fleet/workspace/ops views don't implement yet are pending.
-(ns jolt.hyperjay.bdd.steps
+(ns jolt.hyperjay.tbd.steps
   (:require [clojure.string :as str]
             [jolt.hyperjay.vm :as loom]
             [jolt.hyperjay.fleet :as fleet]

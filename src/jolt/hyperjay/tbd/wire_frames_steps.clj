@@ -1,4 +1,4 @@
-(ns jolt.hyperjay.bdd.wire-frames-steps
+(ns jolt.hyperjay.tbd.wire-frames-steps
   "tbd step definitions for spec/wire-frames.feature — the render tier.
    Renders hyperjay.wire-frames.app directly and walks the hiccup tree."
   (:require [tbd :as g]
@@ -96,5 +96,5 @@
     (fn [] (g/pending! "scanout needs the GL backend; covered by geometry_test"))]])
 
 (def defs
-  "Render-tier step defs — combine in jolt.hyperjay.bdd.run."
+  "Render-tier step defs — combine in jolt.hyperjay.tbd.run."
   wire-frames-step-defs)

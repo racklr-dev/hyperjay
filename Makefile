@@ -5,7 +5,7 @@ SPEC_DIR := spec
 
 # Run the BDD spec (Gherkin feature files -> step definitions).
 spec:
-	$(JOLT) run -m jolt.hyperjay.bdd.run $(SPEC_DIR)
+	$(JOLT) run -m jolt.hyperjay.tbd.run $(SPEC_DIR)
 
 # Run writ laws + clojure.test vars named by @covered-by-writ / @covered-by-test.
 check:

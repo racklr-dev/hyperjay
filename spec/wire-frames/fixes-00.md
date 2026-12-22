@@ -23,7 +23,7 @@ The single biggest problem is not a bug in `app.clj`; it's that **`hyperjay.wire
 | `old.jolt/hyperjay/events.clj` | **REUSE WITH EDIT** | `:start-vm` only allows `:stopped` → boot; needs to allow `:stopped | :failed | :error → :booting`. |
 | `old.jolt/hyperjay/tokens.clj` | **REUSE WITH EDIT** | Colors don't match your CUI tokens (`:surface`, `:accent`). Map to CUI `CUI_COLOR_*`. |
 | `old.jolt/hyperjay/pages.clj` | **PARTIAL** | `settings`/`server`/`usb`/`gallery` pages are reusable patterns for the new Settings screens. |
-| `old.jolt/hyperjay/bdd/*` | **KEEP for tests** | The step vocabulary (`Given N vms are running`, `Then the vm count is N`, etc.) maps directly to your harness tests. |
+| `old.jolt/hyperjay/tbd/*` | **KEEP for tests** | The step vocabulary (`Given N vms are running`, `Then the vm count is N`, etc.) maps directly to your harness tests. |
 | `old.jolt/hyperjay/cui.clj` | **KEEP if still used** | If wire-frames renders through it, keep. It registers CUI tags on glimmer-cui. |
 | `old.jolt/hyperjay/wizard.clj` | **DISCARD** | Superseded by the new `create-vm` in `app.clj`. |
 | `old.jolt/hyperjay/fleet_ui.clj` | **DISCARD** | Superseded by the new `fleet-home`. |
@@ -622,7 +622,7 @@ In your earlier screenshot, the "Name" step had no such visible warning until th
 - `old.jolt.hyperjay.wizard` (the old GTK wizard) — superseded, do not port.
 - `old.jolt.hyperjay.fleet_ui` — superseded by `fleet-home`.
 - `old.jolt.hyperjay.pages` (settings/gallery/server/usb pages) — the new wire-frame settings/sandboxes/flake-builder screens replace them; keep `pages` only as a reference for tab layout.
-- `old.jolt.hyperjay.bdd/*` — the *test names* are useful vocabulary, but they exercise the old UI. Rewrite for the new wire-frames screens using the same names.
+- `old.jolt.hyperjay.tbd/*` — the *test names* are useful vocabulary, but they exercise the old UI. Rewrite for the new wire-frames screens using the same names.
 - `old.jolt.hyperjay.display` — this is GTK-only. Do **not** call it from the CUI app. Its `fit-viewport` and `unmap-pointer` are pure functions worth copying to `hyperjay.wire-frames.gl`.
 
 ---
